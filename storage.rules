@@ -1,0 +1,24 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // ملفات المدرس: رفع فقط. القراءة للطلاب تتم عبر روابط موقّعة من Function بعد التحقق من الاشتراك.
+    match /uploads/{teacherId}/{allPaths=**} {
+      allow create, update: if request.auth != null
+        && request.auth.token.role == 'teacher'
+        && request.auth.uid == teacherId
+        && request.resource.size < 100 * 1024 * 1024
+        && request.resource.contentType.matches('application/pdf|image/.*');
+      allow read, delete: if false;
+    }
+    // تسليمات الطلاب
+    match /submissions/{studentId}/{allPaths=**} {
+      allow create: if request.auth != null
+        && request.auth.token.role == 'student'
+        && request.auth.uid == studentId
+        && request.resource.size < 15 * 1024 * 1024
+        && request.resource.contentType.matches('application/pdf|image/.*');
+      allow read, update, delete: if false;
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}
