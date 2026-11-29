@@ -1,11 +1,21 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Reem+Kufi:wght@500;600;700&display=swap');
 @import "tailwindcss";
 @theme {
-  --font-sans: 'Cairo', system-ui, sans-serif;
-  --color-brand: #0f766e;
-  --color-brand-dark: #115e59;
-  --color-brand-light: #ccfbf1;
-  --color-gold: #d4a017;
+  --font-sans: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-display: 'Reem Kufi', 'IBM Plex Sans Arabic', sans-serif;
+  --color-brand: #2340d9;
+  --color-brand-dark: #14213d;
+  --color-brand-light: #e8ecff;
+  --color-gold: #ffd43b;
+  --color-paper: #f6f7fb;
 }
-body { font-family: var(--font-sans); background: #f8fafc; color: #0f172a; }
-.fade-in { animation: fade .35s ease both; }
-@keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-brand-dark); }
+.grid-paper {
+  background-color: var(--color-paper);
+  background-image: linear-gradient(#dde2f1 1px, transparent 1px), linear-gradient(90deg, #dde2f1 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+:focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; }
+.fade-in { animation: fade .3s ease both; }
+@keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } }
