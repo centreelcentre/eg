@@ -3,11 +3,12 @@
 @theme {
   --font-sans: 'IBM Plex Sans Arabic', system-ui, sans-serif;
   --font-display: 'Reem Kufi', 'IBM Plex Sans Arabic', sans-serif;
-  --color-brand: #2340d9;
-  --color-brand-dark: #14213d;
-  --color-brand-light: #e8ecff;
+  --color-brand: #2c4fb3;
+  --color-brand-dark: #1b2a4e;
+  --color-brand-light: #eaf1fb;
   --color-gold: #ffd43b;
-  --color-paper: #f6f7fb;
+  --color-paper: #f4f7fb;
+  --color-accent: #1fa971;
 }
 body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-brand-dark); }
 .grid-paper {
