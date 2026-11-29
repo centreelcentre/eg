@@ -5,7 +5,7 @@ service cloud.firestore {
     // ---------- أدوات مساعدة (الدور يُقرأ من users/{uid}) ----------
     function signedIn() { return request.auth != null; }
     function userPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
-    function hasRole(r) {
+    function hasRole(r) {ش
       return signedIn() && exists(userPath())
         && get(userPath()).data.role == r && get(userPath()).data.active == true;
     }
