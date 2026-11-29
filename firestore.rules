@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ---------- أدوات مساعدة (الدور يُقرأ من users/{uid}) ------------
+    // ---------- أدوات مساعدة (الدور يُقرأ من users/{uid}) ----------
     function signedIn() { return request.auth != null; }
     function userPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
     function hasRole(r) {
@@ -94,7 +94,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
     match /teachers/{uid} {
-      allow read: if signedIn();   // ملف تعريفي عام (بدون هاتف)
+      allow read: if true;   // ملف تعريفي عام (بدون هاتف) يظهر في الصفحة الرئيسية
       allow create, delete: if isAdmin();
       allow update: if isAdmin()
         || (isMe(uid) && isTeacher() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bio','photoUrl']));
