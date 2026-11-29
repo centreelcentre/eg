@@ -1,0 +1,179 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- أدوات مساعدة (الدور يُقرأ من users/{uid}) ----------
+    function signedIn() { return request.auth != null; }
+    function userPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasRole(r) {
+      return signedIn() && exists(userPath())
+        && get(userPath()).data.role == r && get(userPath()).data.active == true;
+    }
+    function isAdmin() { return hasRole('admin'); }
+    function isTeacher() { return hasRole('teacher'); }
+    function isStudent() { return hasRole('student'); }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function emailIs(phone) { return request.auth.token.email == phone + '@center-el-center.app'; }
+
+    // وثيقة الاشتراك: {studentUid}_{teacherId}_{subjectId}
+    function enrollPath(teacherId, subjectId) {
+      return /databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + teacherId + '_' + subjectId);
+    }
+    function hasAccess(teacherId, subjectId) {
+      return isStudent() && exists(enrollPath(teacherId, subjectId))
+        && get(enrollPath(teacherId, subjectId)).data.status == 'active'
+        && get(enrollPath(teacherId, subjectId)).data.endDate > request.time;
+    }
+    // assignments = ["subjectId_gradeId", ...]
+    function teacherCan(subjectId, gradeId) {
+      return isTeacher()
+        && (subjectId + '_' + gradeId) in
+           get(/databases/$(database)/documents/teachers/$(request.auth.uid)).data.assignments;
+    }
+
+    // ---------- المحتوى (كورسات، دروس، فيديوهات، اختبارات، واجبات، ملفات) ----------
+    function contentRead() {
+      return isAdmin()
+        || (isTeacher() && resource.data.teacherId == request.auth.uid)
+        || (resource.data.published == true && hasAccess(resource.data.teacherId, resource.data.subjectId));
+    }
+    function contentCreate() {
+      return isAdmin() || (isTeacher()
+        && request.resource.data.teacherId == request.auth.uid
+        && teacherCan(request.resource.data.subjectId, request.resource.data.gradeId));
+    }
+    function contentUpdate() {
+      return isAdmin() || (isTeacher()
+        && resource.data.teacherId == request.auth.uid
+        && request.resource.data.teacherId == request.auth.uid
+        && teacherCan(request.resource.data.subjectId, request.resource.data.gradeId));
+    }
+    function contentDelete() { return isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid); }
+
+    match /{coll}/{id} {
+      allow read: if coll in ['courses','lessons','videos','exams','assignments','resources'] && contentRead();
+      allow create: if coll in ['courses','lessons','videos','exams','assignments','resources'] && contentCreate();
+      allow update: if coll in ['courses','lessons','videos','exams','assignments','resources'] && contentUpdate();
+      allow delete: if coll in ['courses','lessons','videos','exams','assignments','resources'] && contentDelete();
+    }
+
+    // ---------- بيانات مرجعية ----------
+    match /stages/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /grades/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /subjects/{id} { allow read: if true; allow write: if isAdmin(); }
+
+    // ---------- الحسابات ----------
+    match /users/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      // تسجيل طالب ذاتيًا: دور student فقط. حسابات المدرسين ينشئها الأدمن. الأدمن الأول من الكونسول.
+      allow create: if isAdmin()
+        || (isMe(uid)
+            && request.resource.data.role == 'student'
+            && request.resource.data.active == true
+            && request.resource.data.mustChange == false
+            && request.resource.data.keys().hasOnly(['role','phone','fullName','active','mustChange','createdAt'])
+            && emailIs(request.resource.data.phone));
+      // المستخدم يلغي علم تغيير كلمة المرور فقط
+      allow update: if isAdmin()
+        || (isMe(uid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChange'])
+            && request.resource.data.mustChange == false);
+      allow delete: if false;
+    }
+    match /students/{uid} {
+      allow read: if isMe(uid) || isAdmin()
+        || (isTeacher() && exists(/databases/$(database)/documents/teacherStudents/$(request.auth.uid + '_' + uid)));
+      allow create: if isMe(uid)
+        && existsAfter(/databases/$(database)/documents/users/$(uid))
+        && getAfter(/databases/$(database)/documents/users/$(uid)).data.role == 'student'
+        && request.resource.data.keys().hasOnly(['fullName','phone','whatsapp','governorate','gradeId','stageId','createdAt'])
+        && emailIs(request.resource.data.phone)
+        && get(/databases/$(database)/documents/grades/$(request.resource.data.gradeId)).data.stageId == request.resource.data.stageId;
+      allow update: if isAdmin()
+        || (isMe(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName','whatsapp']));
+      allow delete: if isAdmin();
+    }
+    match /teachers/{uid} {
+      allow read: if signedIn();   // ملف تعريفي عام (بدون هاتف)
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (isMe(uid) && isTeacher() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bio','photoUrl']));
+    }
+    match /teacherStudents/{id} {
+      allow read: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
+    // ---------- الاشتراكات ----------
+    match /enrollments/{id} {
+      allow read: if isAdmin()
+        || (isStudent() && resource.data.studentId == request.auth.uid)
+        || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow create: if isStudent()
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && id == request.auth.uid + '_' + request.resource.data.teacherId + '_' + request.resource.data.subjectId
+        && request.resource.data.keys().hasOnly(['studentId','teacherId','subjectId','gradeId','status','createdAt']);
+      allow update, delete: if isAdmin();
+    }
+    match /subscriptions/{id} {
+      allow read: if isAdmin() || (isStudent() && resource.data.studentId == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
+    // ---------- الاختبارات ----------
+    // الأسئلة (بإجاباتها) للمدرس والأدمن فقط. الطالب لا يقرؤها؛ التصحيح يتم من لوحة المدرس.
+    match /questions/{id} {
+      allow read, update, delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherId == request.auth.uid);
+    }
+    match /examAttempts/{id} {
+      allow read: if isAdmin()
+        || (isStudent() && resource.data.studentId == request.auth.uid)
+        || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow create: if isStudent()
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.gradingStatus == 'pending'
+        && hasAccess(request.resource.data.teacherId, request.resource.data.subjectId)
+        && request.resource.data.keys().hasOnly(['examId','studentId','teacherId','subjectId','answers','gradingStatus','submittedAt']);
+      allow update: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['manualScores','autoScore','totalScore','gradingStatus','feedback']));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- الواجبات ----------
+    match /assignmentSubmissions/{id} {
+      allow read: if isAdmin()
+        || (isStudent() && resource.data.studentId == request.auth.uid)
+        || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow create: if isStudent()
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.status == 'submitted'
+        && hasAccess(request.resource.data.teacherId, request.resource.data.subjectId);
+      allow update: if isTeacher() && resource.data.teacherId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['score','feedback','status']);
+      allow delete: if isAdmin();
+    }
+
+    // ---------- الشهادات والإشعارات والسجل ----------
+    match /certificates/{id} {
+      allow read: if isAdmin()
+        || (isStudent() && resource.data.studentId == request.auth.uid)
+        || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherId == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+    match /notifications/{id} {
+      allow read: if isMe(resource.data.userId);
+      allow create: if isAdmin() || isTeacher();
+      allow update: if isMe(resource.data.userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if isAdmin();
+    }
+    match /auditLogs/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}
