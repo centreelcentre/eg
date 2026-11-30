@@ -4,7 +4,6 @@ import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 import { Logo, Btn } from '../ui';
 
-const sel = 'h-12 min-w-0 flex-1 basis-40 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand-light';
 const initials = (n = '') => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('');
 
 // لكل مادة رمز ولون يميزها (يتحدد من اسم المادة المكتوب في لوحة الإدارة)
@@ -59,6 +58,24 @@ const WHATSAPP = ['01124150115', '01558186187'];
 const waUrl = (n) => `https://wa.me/2${n}?text=${encodeURIComponent('مرحبًا، أريد الاستفسار عن منصة سنتر السنتر')}`;
 const WaIcon = ({ className }) => <Icon className={className}><path d="M3 21l1.6-4.7A8.5 8.5 0 1 1 8 19.5z" /><path d="M9 9.5c.3 2 2.5 4.2 4.5 4.5l1.2-1.2-1.8-1-.8.7c-.8-.4-1.5-1.1-1.9-1.9l.7-.8-1-1.8z" /></Icon>;
 const FbIcon = ({ className }) => <Icon className={className}><path fill="currentColor" stroke="none" d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21z" /></Icon>;
+
+const SelectField = ({ icon, label, value, onChange, children }) => (
+  <label className="group relative block min-w-0 flex-1 basis-44 cursor-pointer rounded-2xl bg-slate-50 px-4 pb-2 pt-2.5 ring-1 ring-slate-200 transition duration-200 focus-within:bg-white focus-within:shadow-md focus-within:ring-2 focus-within:ring-brand hover:bg-white">
+    <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 transition group-focus-within:text-brand"><Icon className="size-3.5">{icon}</Icon>{label}</span>
+    <select aria-label={label} value={value} onChange={onChange} className="mt-1 block w-full cursor-pointer appearance-none bg-transparent pe-6 text-sm font-semibold text-brand-dark outline-none">{children}</select>
+    <Icon className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-slate-400 transition duration-200 group-focus-within:rotate-180 group-focus-within:text-brand"><path d="m6 9 6 6 6-6" /></Icon>
+  </label>
+);
+const ContactCard = ({ href, label, sub, tone, pulse, children, className = '' }) => (
+  <a href={href} target="_blank" rel="noreferrer" className={`shine group relative flex items-center gap-4 rounded-2xl bg-white/10 p-3.5 ring-1 ring-white/15 transition duration-300 hover:-translate-y-1 hover:bg-white/15 hover:ring-white/30 ${className}`}>
+    <span className={`relative grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-lg transition duration-300 group-hover:-rotate-6 group-hover:scale-110 ${tone}`}>
+      {pulse && <span className="pulse-ring absolute inset-0 rounded-2xl text-[#25D366]" aria-hidden="true" />}
+      {children}
+    </span>
+    <span className="min-w-0 flex-1"><span className="block text-lg font-bold">{label}</span><span className="block text-sm text-white/70">{sub}</span></span>
+    <Icon className="size-5 translate-x-1 text-white/0 transition duration-300 group-hover:translate-x-0 group-hover:text-white"><path d="M15 6l-6 6 6 6" /></Icon>
+  </a>
+);
 
 const FeatureHead = ({ icon, tone, t, x, dark }) => (
   <div>
@@ -136,12 +153,22 @@ export default function Home() {
         </div>
       </section>
 
-      <div className="relative z-10 mx-auto -mt-12 max-w-6xl px-4">
-        <div className="flex flex-wrap gap-2 rounded-2xl bg-white p-3 shadow-lg ring-1 ring-slate-200">
-          <select aria-label="المرحلة" className={sel} value={f.stageId} onChange={(e) => setF({ stageId: e.target.value, gradeId: '', subjectId: '' })}><option value="">اختر المرحلة</option>{d.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-          <select aria-label="الصف" className={sel} value={f.gradeId} onChange={(e) => setF({ ...f, gradeId: e.target.value, subjectId: '' })}><option value="">اختر الصف</option>{gradesOpt.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
-          <select aria-label="المادة" className={sel} value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })}><option value="">اختر المادة</option>{subjectsOpt.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-          <Btn className="h-12 !bg-accent !py-0 hover:!brightness-95" onClick={() => go('teachers')}>ابحث</Btn>
+      <div className="relative z-10 mx-auto -mt-14 max-w-6xl px-4">
+        <div className="relative rounded-3xl bg-white p-3 shadow-2xl shadow-brand-dark/25 ring-1 ring-slate-200 transition duration-300 hover:shadow-brand-dark/35 md:p-4">
+          <span className="pointer-events-none absolute inset-x-8 top-0 h-1 rounded-b-full bg-gradient-to-l from-gold via-accent to-brand" aria-hidden="true" />
+          <div className="flex flex-wrap items-stretch gap-3">
+            <SelectField label="المرحلة" icon={<><path d="m2 9 10-5 10 5-10 5z" /><path d="M6 11v5c3 2 9 2 12 0v-5" /></>} value={f.stageId} onChange={(e) => setF({ stageId: e.target.value, gradeId: '', subjectId: '' })}><option value="">اختر المرحلة</option>{d.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</SelectField>
+            <SelectField label="الصف" icon={<><path d="m12 3 9 5-9 5-9-5z" /><path d="m3 13 9 5 9-5" /></>} value={f.gradeId} onChange={(e) => setF({ ...f, gradeId: e.target.value, subjectId: '' })}><option value="">اختر الصف</option>{gradesOpt.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</SelectField>
+            <SelectField label="المادة" icon={<><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 21V5" /></>} value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })}><option value="">اختر المادة</option>{subjectsOpt.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</SelectField>
+            <button type="button" onClick={() => go('teachers')} className="shine group relative flex min-h-14 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-emerald-400 to-accent px-8 font-bold text-white shadow-lg shadow-accent/30 transition duration-300 hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0">
+              <Icon className="size-5 transition duration-300 group-hover:scale-110"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Icon>ابحث
+            </button>
+          </div>
+          {loaded && (
+            <p className="mt-3 flex flex-wrap items-center gap-2 px-1 text-xs text-slate-500">
+              <span className="size-2 rounded-full bg-accent" aria-hidden="true" />
+              {hasFilter ? `${teachers.length} مدرس يطابق اختيارك` : `${d.teachers.length} مدرس متاح على المنصة`}
+            </p>)}
         </div>
       </div>
 
@@ -261,21 +288,15 @@ export default function Home() {
       </section>
 
       <section id="contact" className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-16">
-        <div className="grid-dark grid items-center gap-8 rounded-3xl p-8 text-white md:grid-cols-[1fr_1.2fr] md:p-10">
+        <div className="grid-dark grid items-center gap-8 rounded-3xl p-8 text-white md:grid-cols-[1fr_1.3fr] md:p-10">
           <div>
             <h2 className="font-display text-3xl font-bold">محتاج مساعدة؟</h2>
             <p className="mt-2 leading-8 text-white/75">تواصل مع إدارة المنصة للاشتراك أو لاستعادة كلمة المرور.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            {WHATSAPP.map((n) => (
-              <a key={n} href={waUrl(n)} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl bg-white/10 p-3 ring-1 ring-white/15 transition hover:-translate-y-0.5 hover:bg-white/20">
-                <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#25D366] text-white"><WaIcon className="size-6" /></span>
-                <span><span className="block text-xs text-white/70">واتساب</span><span className="block text-lg font-bold" dir="ltr">{n}</span></span>
-              </a>))}
-            <a href={FACEBOOK} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl bg-white/10 p-3 ring-1 ring-white/15 transition hover:-translate-y-0.5 hover:bg-white/20 sm:col-span-2">
-              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#1877F2] text-white"><FbIcon className="size-6" /></span>
-              <span><span className="block text-xs text-white/70">فيسبوك</span><span className="block font-bold">تابعنا على فيسبوك</span></span>
-            </a>
+            {WHATSAPP.map((n, i) => (
+              <ContactCard key={n} href={waUrl(n)} label="واتساب" sub={i === 0 ? 'الخط الأول' : 'الخط الثاني'} tone="from-[#4ade80] to-[#16a34a] shadow-green-500/40" pulse><WaIcon className="size-7" /></ContactCard>))}
+            <ContactCard href={FACEBOOK} label="فيسبوك" sub="تابعنا على فيسبوك" tone="from-[#4aa3ff] to-[#1257d6] shadow-blue-500/40" className="sm:col-span-2"><FbIcon className="size-7" /></ContactCard>
           </div>
         </div>
       </section>
@@ -289,8 +310,8 @@ export default function Home() {
             <Link to="/teacher-login" className="hover:text-brand">دخول المعلمين</Link>
           </nav>
           <div className="flex gap-2">
-            {WHATSAPP.map((n) => <a key={n} href={waUrl(n)} target="_blank" rel="noreferrer" aria-label={`واتساب ${n}`} className="grid size-10 place-items-center rounded-full bg-white text-[#25D366] ring-1 ring-slate-200 transition hover:bg-[#25D366] hover:text-white"><WaIcon className="size-5" /></a>)}
-            <a href={FACEBOOK} target="_blank" rel="noreferrer" aria-label="فيسبوك" className="grid size-10 place-items-center rounded-full bg-white text-[#1877F2] ring-1 ring-slate-200 transition hover:bg-[#1877F2] hover:text-white"><FbIcon className="size-5" /></a>
+            {WHATSAPP.map((n, i) => <a key={n} href={waUrl(n)} target="_blank" rel="noreferrer" aria-label={i === 0 ? 'واتساب الخط الأول' : 'واتساب الخط الثاني'} className="grid size-10 place-items-center rounded-full bg-white text-[#25D366] ring-1 ring-slate-200 transition duration-200 hover:-translate-y-0.5 hover:bg-[#25D366] hover:text-white hover:shadow-lg"><WaIcon className="size-5" /></a>)}
+            <a href={FACEBOOK} target="_blank" rel="noreferrer" aria-label="فيسبوك" className="grid size-10 place-items-center rounded-full bg-white text-[#1877F2] ring-1 ring-slate-200 transition duration-200 hover:-translate-y-0.5 hover:bg-[#1877F2] hover:text-white hover:shadow-lg"><FbIcon className="size-5" /></a>
           </div>
           <p className="w-full text-sm text-slate-500 sm:w-auto">© سنتر السنتر – Center El Center</p>
         </div>
