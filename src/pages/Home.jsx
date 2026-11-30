@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -59,13 +59,55 @@ const waUrl = (n) => `https://wa.me/2${n}?text=${encodeURIComponent('مرحبً�
 const WaIcon = ({ className }) => <Icon className={className}><path d="M3 21l1.6-4.7A8.5 8.5 0 1 1 8 19.5z" /><path d="M9 9.5c.3 2 2.5 4.2 4.5 4.5l1.2-1.2-1.8-1-.8.7c-.8-.4-1.5-1.1-1.9-1.9l.7-.8-1-1.8z" /></Icon>;
 const FbIcon = ({ className }) => <Icon className={className}><path fill="currentColor" stroke="none" d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21z" /></Icon>;
 
-const SelectField = ({ icon, label, value, onChange, children }) => (
-  <label className="group relative block min-w-0 flex-1 basis-44 cursor-pointer rounded-2xl bg-slate-50 px-4 pb-2 pt-2.5 ring-1 ring-slate-200 transition duration-200 focus-within:bg-white focus-within:shadow-md focus-within:ring-2 focus-within:ring-brand hover:bg-white">
-    <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 transition group-focus-within:text-brand"><Icon className="size-3.5">{icon}</Icon>{label}</span>
-    <select aria-label={label} value={value} onChange={onChange} className="mt-1 block w-full cursor-pointer appearance-none bg-transparent pe-6 text-sm font-semibold text-brand-dark outline-none">{children}</select>
-    <Icon className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-slate-400 transition duration-200 group-focus-within:rotate-180 group-focus-within:text-brand"><path d="m6 9 6 6 6-6" /></Icon>
-  </label>
-);
+const Dropdown = ({ icon, label, value, onChange, options, placeholder }) => {
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const ref = useRef(null);
+  const items = [{ id: '', name: placeholder }, ...options];
+  const cur = options.find((o) => o.id === value);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const off = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', off);
+    return () => document.removeEventListener('pointerdown', off);
+  }, [open]);
+  useEffect(() => { if (open) ref.current?.querySelector('[data-hi="true"]')?.scrollIntoView({ block: 'nearest' }); }, [hi, open]);
+
+  const openMenu = () => { setHi(Math.max(0, items.findIndex((o) => o.id === value))); setOpen(true); };
+  const choose = (o) => { onChange(o.id); setOpen(false); };
+  const onKey = (e) => {
+    if (e.key === 'Escape' || e.key === 'Tab') setOpen(false);
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) openMenu(); else setHi((h) => (h + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length);
+    } else if ((e.key === 'Enter' || e.key === ' ') && open) { e.preventDefault(); choose(items[hi] ?? items[0]); }
+  };
+
+  return (
+    <div ref={ref} className="relative min-w-0 flex-1 basis-44">
+      <button type="button" role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-label={label} onClick={() => (open ? setOpen(false) : openMenu())} onKeyDown={onKey}
+        className={`block w-full cursor-pointer rounded-2xl px-4 pb-2 pt-2.5 text-start ring-1 transition duration-200 ${open ? 'bg-white shadow-md ring-2 ring-brand' : 'bg-slate-50 ring-slate-200 hover:bg-white hover:ring-slate-300'}`}>
+        <span className={`flex items-center gap-1.5 text-[11px] font-bold transition ${open ? 'text-brand' : 'text-slate-500'}`}><Icon className="size-3.5">{icon}</Icon>{label}</span>
+        <span className={`mt-1 block truncate pe-6 text-sm font-semibold ${cur ? 'text-brand-dark' : 'text-slate-400'}`}>{cur ? cur.name : placeholder}</span>
+        <Icon className={`pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 transition duration-200 ${open ? 'rotate-180 text-brand' : 'text-slate-400'}`}><path d="m6 9 6 6 6-6" /></Icon>
+      </button>
+      {open && (
+        <ul role="listbox" aria-label={label} className="fade-in absolute inset-x-0 top-full z-30 mt-2 max-h-64 overflow-y-auto rounded-2xl bg-white p-1.5 shadow-2xl shadow-brand-dark/20 ring-1 ring-slate-200">
+          {items.map((o, i) => {
+            const on = o.id === value;
+            return (
+              <li key={o.id || 'none'} role="option" aria-selected={on} data-hi={i === hi} onMouseEnter={() => setHi(i)} onClick={() => choose(o)}
+                className={`flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${i === hi ? 'bg-brand-light' : ''} ${on ? 'text-brand' : o.id === '' ? 'text-slate-400' : 'text-brand-dark'}`}>
+                <span className="flex-1 truncate">{o.name}</span>
+                {on && <Icon className="size-4">{CHECK}</Icon>}
+              </li>);
+          })}
+          {options.length === 0 && <li className="px-3 py-2 text-sm text-slate-400">لا توجد خيارات متاحة</li>}
+        </ul>)}
+    </div>
+  );
+};
 const ContactCard = ({ href, label, sub, tone, pulse, children, className = '' }) => (
   <a href={href} target="_blank" rel="noreferrer" className={`shine group relative flex items-center gap-4 rounded-2xl bg-white/10 p-3.5 ring-1 ring-white/15 transition duration-300 hover:-translate-y-1 hover:bg-white/15 hover:ring-white/30 ${className}`}>
     <span className={`relative grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-lg transition duration-300 group-hover:-rotate-6 group-hover:scale-110 ${tone}`}>
@@ -157,9 +199,9 @@ export default function Home() {
         <div className="relative rounded-3xl bg-white p-3 shadow-2xl shadow-brand-dark/25 ring-1 ring-slate-200 transition duration-300 hover:shadow-brand-dark/35 md:p-4">
           <span className="pointer-events-none absolute inset-x-8 top-0 h-1 rounded-b-full bg-gradient-to-l from-gold via-accent to-brand" aria-hidden="true" />
           <div className="flex flex-wrap items-stretch gap-3">
-            <SelectField label="المرحلة" icon={<><path d="m2 9 10-5 10 5-10 5z" /><path d="M6 11v5c3 2 9 2 12 0v-5" /></>} value={f.stageId} onChange={(e) => setF({ stageId: e.target.value, gradeId: '', subjectId: '' })}><option value="">اختر المرحلة</option>{d.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</SelectField>
-            <SelectField label="الصف" icon={<><path d="m12 3 9 5-9 5-9-5z" /><path d="m3 13 9 5 9-5" /></>} value={f.gradeId} onChange={(e) => setF({ ...f, gradeId: e.target.value, subjectId: '' })}><option value="">اختر الصف</option>{gradesOpt.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</SelectField>
-            <SelectField label="المادة" icon={<><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 21V5" /></>} value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })}><option value="">اختر المادة</option>{subjectsOpt.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</SelectField>
+            <Dropdown label="المرحلة" placeholder="اختر المرحلة" icon={<><path d="m2 9 10-5 10 5-10 5z" /><path d="M6 11v5c3 2 9 2 12 0v-5" /></>} value={f.stageId} options={d.stages} onChange={(v) => setF({ stageId: v, gradeId: '', subjectId: '' })} />
+            <Dropdown label="الصف" placeholder="اختر الصف" icon={<><path d="m12 3 9 5-9 5-9-5z" /><path d="m3 13 9 5 9-5" /></>} value={f.gradeId} options={gradesOpt} onChange={(v) => setF({ ...f, gradeId: v, subjectId: '' })} />
+            <Dropdown label="المادة" placeholder="اختر المادة" icon={<><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 21V5" /></>} value={f.subjectId} options={subjectsOpt} onChange={(v) => setF({ ...f, subjectId: v })} />
             <button type="button" onClick={() => go('teachers')} className="shine group relative flex min-h-14 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-emerald-400 to-accent px-8 font-bold text-white shadow-lg shadow-accent/30 transition duration-300 hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0">
               <Icon className="size-5 transition duration-300 group-hover:scale-110"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Icon>ابحث
             </button>
