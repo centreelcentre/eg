@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ---------- أدوات مساعدة (الدور يُقرأ من users/{uid}) -------------
+    // ---------- أدوات مساعدة (الدور يُقرأ من users/{uid}) --------------
     function signedIn() { return request.auth != null; }
     function userPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
     function hasRole(r) {
