@@ -55,6 +55,16 @@ const SubjectBook = ({ s, active, onPick }) => {
     : <button type="button" className={cls} aria-pressed={active} onClick={() => onPick(s.id)}>{inner}</button>;
 };
 
+const FeatureHead = ({ icon, tone, t, x, dark }) => (
+  <div>
+    <span className={`grid size-12 place-items-center rounded-2xl ${tone}`}><Icon className="size-6">{icon}</Icon></span>
+    <h3 className={`mt-4 text-xl font-bold ${dark ? 'text-white' : 'text-brand-dark'}`}>{t}</h3>
+    <p className={`mt-2 text-sm leading-7 ${dark ? 'text-white/75' : 'text-slate-600'}`}>{x}</p>
+  </div>
+);
+const cardCls = 'group relative overflow-hidden rounded-3xl p-6 shadow-sm ring-1 transition duration-300 hover:-translate-y-1 hover:shadow-xl';
+const CHECK = <path d="m5 12 5 5 9-10" />;
+
 export default function Home() {
   const [d, setD] = useState({ stages: [], grades: [], subjects: [], teachers: [] });
   const [loaded, setLoaded] = useState(false);
@@ -181,11 +191,68 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14">
-        <h2 className="font-display text-2xl font-bold">كل ما تحتاجه للمذاكرة</h2>
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {[['محاضرات مرتبة', 'فيديوهات كل مادة مقسمة إلى وحدات ودروس.'], ['اختبارات وواجبات', 'حل الاختبارات وتسليم الواجبات ومتابعة الدرجات.'], ['مذكرات وملفات', 'ملخصات وملفات مراجعة ونماذج امتحانات.'], ['شهادات باسمك', 'شهادة برقم مميز عند إتمام الكورس.']].map(([t, x]) => (
-            <div key={t} className="border-s-4 border-gold ps-4"><h3 className="font-bold text-brand">{t}</h3><p className="mt-2 text-sm leading-7 text-slate-600">{x}</p></div>))}
+      <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16">
+        <div className="max-w-xl">
+          <h2 className="font-display text-3xl font-bold">كل ما تحتاجه للمذاكرة</h2>
+          <p className="mt-2 text-slate-600">منصة واحدة تجمع المحاضرات والاختبارات والمذكرات والشهادات.</p>
+        </div>
+        <div className="mt-10 grid gap-5 md:grid-cols-6">
+          <article className={`${cardCls} bg-white ring-slate-200 md:col-span-4`}>
+            <div className="grid items-center gap-6 sm:grid-cols-2">
+              <FeatureHead icon={<><circle cx="12" cy="12" r="9" /><path d="m10 8.5 5 3.5-5 3.5z" /></>} tone="bg-blue-50 text-blue-700" t="محاضرات مرتبة" x="فيديوهات كل مادة مقسمة إلى وحدات ودروس." />
+              <div className="space-y-2.5 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
+                {[['الدرس الأول', 'done'], ['الدرس الثاني', 'play'], ['الدرس الثالث', 'idle']].map(([n, st]) => (
+                  <div key={n} className={`flex items-center gap-3 rounded-xl p-2.5 ${st === 'play' ? 'bg-white shadow-sm ring-1 ring-brand/30' : ''}`}>
+                    <span className={`grid size-8 shrink-0 place-items-center rounded-full ${st === 'done' ? 'bg-emerald-100 text-emerald-700' : st === 'play' ? 'bg-brand text-white' : 'bg-slate-200 text-slate-500'}`}>
+                      <Icon className="size-4">{st === 'done' ? CHECK : <path d="m9 7 8 5-8 5z" />}</Icon>
+                    </span>
+                    <span className="flex-1"><span className="block text-sm font-semibold">{n}</span><span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-200"><span className={`block h-full rounded-full ${st === 'done' ? 'w-full bg-emerald-500' : st === 'play' ? 'w-1/2 bg-brand' : 'w-0'}`} /></span></span>
+                  </div>))}
+              </div>
+            </div>
+          </article>
+
+          <article className={`${cardCls} bg-white ring-slate-200 md:col-span-2`}>
+            <FeatureHead icon={<><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4h6v3H9zM9 14l2 2 4-4" /></>} tone="bg-emerald-50 text-emerald-700" t="اختبارات وواجبات" x="حل الاختبارات وتسليم الواجبات ومتابعة الدرجات." />
+            <div className="mt-5 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
+              <span className="block h-2.5 w-3/4 rounded bg-slate-200" /><span className="mt-2 block h-2.5 w-1/2 rounded bg-slate-200" />
+              <div className="mt-4 space-y-2">
+                {['أ', 'ب', 'ج'].map((l, i) => (
+                  <div key={l} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold ${i === 1 ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-white text-slate-500 ring-1 ring-slate-200'}`}>
+                    <span>{l}</span><span className="h-2 flex-1 rounded bg-current opacity-20" />{i === 1 && <Icon className="size-4">{CHECK}</Icon>}
+                  </div>))}
+              </div>
+            </div>
+          </article>
+
+          <article className={`${cardCls} bg-white ring-slate-200 md:col-span-2`}>
+            <FeatureHead icon={<><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></>} tone="bg-amber-50 text-amber-700" t="مذكرات وملفات" x="ملخصات وملفات مراجعة ونماذج امتحانات." />
+            <div className="mt-5 space-y-2">
+              {['مذكرة المراجعة', 'نماذج امتحانات', 'ملخص الوحدة'].map((n) => (
+                <div key={n} className="flex items-center gap-3 rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200 transition group-hover:bg-white">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-red-50 text-[10px] font-bold text-red-600" dir="ltr">PDF</span>
+                  <span className="flex-1 truncate text-sm font-semibold">{n}</span>
+                  <Icon className="size-4 text-slate-400"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" /></Icon>
+                </div>))}
+            </div>
+          </article>
+
+          <article className={`${cardCls} grid-dark text-white ring-white/10 md:col-span-4`}>
+            <div className="grid items-center gap-8 sm:grid-cols-2">
+              <FeatureHead dark icon={<><circle cx="12" cy="9" r="6" /><path d="m8.5 14-1.5 7 5-3 5 3-1.5-7" /></>} tone="bg-gold text-brand-dark" t="شهادات باسمك" x="شهادة برقم مميز عند إتمام الكورس." />
+              <div className="-rotate-2 rounded-xl bg-white p-1 shadow-2xl transition duration-300 group-hover:rotate-0">
+                <div className="rounded-lg border-2 border-gold/70 p-4 text-center text-brand-dark">
+                  <p className="font-display text-lg font-bold">شهادة إتمام الكورس</p>
+                  <p className="mt-1 text-xs text-slate-500">باسم الطالب</p>
+                  <span className="mx-auto mt-3 block h-2.5 w-2/3 rounded bg-slate-200" />
+                  <div className="mt-4 flex items-end justify-between">
+                    <span className="text-[10px] font-semibold text-slate-400" dir="ltr">No. 000000</span>
+                    <span className="grid size-10 place-items-center rounded-full bg-gradient-to-br from-yellow-200 to-yellow-500 text-brand-dark shadow"><Icon className="size-5">{CHECK}</Icon></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
         </div>
       </section>
 
