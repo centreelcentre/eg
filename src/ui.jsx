@@ -1,14 +1,30 @@
 import { Link } from 'react-router-dom';
 
-export const Logo = ({ size = 'md', light = false }) => (
-  <Link to="/" className="flex items-center gap-3">
-    <span className={`grid place-items-center rounded-2xl bg-gradient-to-br from-brand to-brand-dark font-extrabold text-white shadow ${light ? 'ring-2 ring-gold' : ''} ${size === 'lg' ? 'size-16 text-3xl' : 'size-10 text-xl'}`}>س</span>
-    <span className="leading-tight">
-      <span className={`block font-extrabold ${light ? 'text-white' : 'text-brand-dark'} ${size === 'lg' ? 'text-3xl' : 'text-lg'}`}>سنتر السنتر</span>
-      <span className={`block text-xs ${light ? 'text-white/70' : 'text-slate-500'}`}>Center El Center</span>
-    </span>
-  </Link>
-);
+export const Logo = ({ size = 'md', light = false }) => {
+  const lg = size === 'lg';
+  return (
+    <Link to="/" className="group flex items-center gap-3" aria-label="سنتر السنتر - الصفحة الرئيسية">
+      <span className={`logo-mark grid shrink-0 place-items-center bg-gradient-to-br from-brand via-brand to-brand-dark ${light ? 'ring-2 ring-gold' : 'ring-1 ring-white/20'} ${lg ? 'size-16 rounded-[1.25rem]' : 'size-11 rounded-2xl'}`}>
+        <svg viewBox="0 0 48 48" className="relative z-10 size-[78%]" aria-hidden="true">
+          <defs>
+            <linearGradient id="logo-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffe27a" /><stop offset="1" stopColor="#f5b700" /></linearGradient>
+          </defs>
+          <path d="M24 20c-4-3-9-4-14-2v15c5-2 10-1 14 2z" fill="#fff" />
+          <path d="M24 20c4-3 9-4 14-2v15c-5-2-10-1-14 2z" fill="#fff" fillOpacity=".82" />
+          <path d="M24 20v15" stroke="#1b2a4e" strokeOpacity=".25" strokeWidth="1.2" />
+          <path className="logo-spark" d="M24 5.5l1.7 4.3 4.3 1.7-4.3 1.7L24 17.5l-1.7-4.3L18 11.5l4.3-1.7z" fill="url(#logo-gold)" />
+          <path d="M12 39h24" stroke="url(#logo-gold)" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      </span>
+      <span className="leading-none">
+        <span className={`block font-display font-bold tracking-tight ${light ? 'text-white' : 'text-brand-dark'} ${lg ? 'text-4xl' : 'text-[1.4rem]'}`}>
+          سنتر <span className={`transition-colors ${light ? 'text-gold' : 'text-brand group-hover:text-brand-dark'}`}>السنتر</span>
+        </span>
+        <span className={`mt-1.5 block font-semibold uppercase tracking-[0.24em] ${light ? 'text-white/70' : 'text-slate-500'} ${lg ? 'text-xs' : 'text-[10px]'}`} dir="ltr">Center El Center</span>
+      </span>
+    </Link>
+  );
+};
 
 export const Spinner = () => (
   <div className="grid min-h-[40vh] place-items-center text-slate-500">
