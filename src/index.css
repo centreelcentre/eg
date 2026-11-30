@@ -27,3 +27,13 @@ body { font-family: var(--font-sans); background: var(--color-paper); color: var
 .fade-in { animation: fade .3s ease both; }
 @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } }
+
+/* تأثيرات اللوجو */
+.logo-mark { position: relative; overflow: hidden; box-shadow: 0 6px 16px -6px rgba(27,42,78,.55); transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s; }
+.logo-mark::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.5) 50%, transparent 65%); transform: translateX(-130%); }
+.group:hover .logo-mark { transform: rotate(-6deg) scale(1.07); box-shadow: 0 10px 24px -6px rgba(44,79,179,.6), 0 0 0 2px var(--color-gold); }
+.group:hover .logo-mark::after { animation: logo-shine .8s ease; }
+.logo-spark { transform-box: fill-box; transform-origin: center; animation: logo-twinkle 3.2s ease-in-out infinite; }
+@keyframes logo-shine { to { transform: translateX(130%); } }
+@keyframes logo-twinkle { 0%, 100% { opacity: 1; transform: scale(1) rotate(0); } 50% { opacity: .6; transform: scale(.8) rotate(18deg); } }
+@media (prefers-reduced-motion: reduce) { .logo-mark, .logo-spark { animation: none !important; transition: none; } .group:hover .logo-mark { transform: none; } .group:hover .logo-mark::after { animation: none; } }
