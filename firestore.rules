@@ -89,8 +89,9 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['fullName','phone','whatsapp','governorate','gradeId','stageId','createdAt'])
         && emailIs(request.resource.data.phone)
         && get(/databases/$(database)/documents/grades/$(request.resource.data.gradeId)).data.stageId == request.resource.data.stageId;
+      // الطالب يعدّل: الاسم، الواتساب، الصورة الشخصية (photoUrl) فقط
       allow update: if isAdmin()
-        || (isMe(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName','whatsapp']));
+        || (isMe(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName','whatsapp','photoUrl']));
       allow delete: if isAdmin();
     }
     match /teachers/{uid} {
