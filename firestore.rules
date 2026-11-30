@@ -89,9 +89,12 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['fullName','phone','whatsapp','governorate','gradeId','stageId','createdAt'])
         && emailIs(request.resource.data.phone)
         && get(/databases/$(database)/documents/grades/$(request.resource.data.gradeId)).data.stageId == request.resource.data.stageId;
-      // الطالب يعدّل: الاسم، الواتساب، الصورة الشخصية (photoUrl) فقط
+      // الطالب يعدّل صورته الشخصية (photoUrl) فقط، بحد أقصى ~200 ألف حرف (الصورة المضغوطة أقل بكثير)
       allow update: if isAdmin()
-        || (isMe(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName','whatsapp','photoUrl']));
+        || (isMe(uid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photoUrl'])
+            && (!('photoUrl' in request.resource.data)
+                || (request.resource.data.photoUrl is string && request.resource.data.photoUrl.size() < 200000)));
       allow delete: if isAdmin();
     }
     match /teachers/{uid} {
@@ -154,6 +157,19 @@ service cloud.firestore {
       allow update: if isTeacher() && resource.data.teacherId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['score','feedback','status']);
       allow delete: if isAdmin();
+    }
+
+    // ---------- المسابقات ----------
+    // الطالب يقرأ المنشور فقط (الاستعلام يجب أن يحتوي where published == true).
+    // الأدمن والمدرس ينشئان ويعدّلان (المدرس على مسابقاته فقط).
+    match /contests/{id} {
+      allow read: if isAdmin()
+        || (isStudent() && resource.data.published == true)
+        || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherId == request.auth.uid);
+      allow update: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid
+        && request.resource.data.teacherId == request.auth.uid);
+      allow delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
     }
 
     // ---------- الشهادات والإشعارات والسجل ----------
