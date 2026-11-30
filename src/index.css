@@ -45,3 +45,8 @@ body { font-family: var(--font-sans); background: var(--color-paper); color: var
 .pulse-ring { animation: ring-pulse 2.2s ease-out infinite; }
 @keyframes ring-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
 @media (prefers-reduced-motion: reduce) { .pulse-ring { animation: none; } .shine:hover::after { animation: none; } }
+
+/* حلقة الصورة الشخصية */
+.avatar-ring { animation: spin-slow 18s linear infinite; }
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .avatar-ring { animation: none; } }
