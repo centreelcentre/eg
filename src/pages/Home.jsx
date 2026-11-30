@@ -5,20 +5,46 @@ import { db } from '../firebase';
 import { Logo, Btn } from '../ui';
 import { waLink } from '../lib/phone';
 
-const sel = 'h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-brand';
+const sel = 'h-12 min-w-0 flex-1 basis-40 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand-light';
 const initials = (n = '') => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('');
 
-const Art = () => (
-  <svg viewBox="0 0 320 260" className="w-full max-w-sm" aria-hidden="true">
-    <circle cx="160" cy="130" r="118" fill="#d6e4f7" />
-    <rect x="82" y="176" width="156" height="22" rx="4" fill="#2c4fb3" />
-    <rect x="94" y="154" width="140" height="22" rx="4" fill="#1fa971" />
-    <rect x="106" y="132" width="124" height="22" rx="4" fill="#ffd43b" />
-    <path d="M160 36 L252 76 L160 116 L68 76 Z" fill="#1b2a4e" />
-    <path d="M112 98 v26 c0 12 96 12 96 0 v-26 l-48 22z" fill="#2c4fb3" />
-    <path d="M244 82 v44" stroke="#ffd43b" strokeWidth="5" /><circle cx="244" cy="132" r="7" fill="#ffd43b" />
-  </svg>
-);
+// لكل مادة رمز ولون يميزها (يتحدد من اسم المادة المكتوب في لوحة الإدارة)
+const STYLES = [
+  { re: /math|رياض/i, sym: '∑', tile: 'bg-blue-50 text-blue-800', fill: 'bg-blue-600' },
+  { re: /ict|computer|حاسب|كمبيوتر|تكنولوجيا/i, sym: '</>', tile: 'bg-violet-50 text-violet-800', fill: 'bg-violet-600' },
+  { re: /french|français|فرنس/i, sym: 'Fr', tile: 'bg-rose-50 text-rose-800', fill: 'bg-rose-600' },
+  { re: /english|انجليز|إنجليز/i, sym: 'En', tile: 'bg-emerald-50 text-emerald-800', fill: 'bg-emerald-600' },
+  { re: /arab|عرب/i, sym: 'ع', tile: 'bg-amber-50 text-amber-800', fill: 'bg-amber-500' },
+  { re: /chem|كيمي/i, sym: 'H2O', tile: 'bg-teal-50 text-teal-800', fill: 'bg-teal-600' },
+  { re: /bio|أحياء|احياء/i, sym: 'DNA', tile: 'bg-lime-50 text-lime-800', fill: 'bg-lime-600' },
+  { re: /physic|فيزي/i, sym: 'Φ', tile: 'bg-sky-50 text-sky-800', fill: 'bg-sky-600' },
+  { re: /scien|علوم/i, sym: 'Sc', tile: 'bg-cyan-50 text-cyan-800', fill: 'bg-cyan-600' },
+  { re: /social|دراسات|history|تاريخ|geo|جغراف/i, sym: 'DS', tile: 'bg-orange-50 text-orange-800', fill: 'bg-orange-600' },
+];
+const styleOf = (name = '') => STYLES.find((s) => s.re.test(name)) || { sym: name.trim()[0] || '؟', tile: 'bg-slate-100 text-slate-700', fill: 'bg-slate-500' };
+
+// تظهر فقط لو لم تُضف مواد من الإدارة بعد
+const SHOWCASE = ['Maths', 'ICT', 'French', 'English', 'العربية', 'Science'].map((name) => ({ id: name, name, demo: true }));
+
+const go = (id) => {
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  document.getElementById(id)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+};
+
+const SubjectBook = ({ s, active, onPick }) => {
+  const st = styleOf(s.name);
+  const cls = `flex items-center gap-3 rounded-xl bg-white p-3 text-start text-brand-dark shadow-sm transition ${active ? 'ring-2 ring-gold' : 'ring-1 ring-white/20'} ${s.demo ? '' : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md'}`;
+  const inner = (
+    <>
+      <span className={`h-12 w-1.5 shrink-0 rounded-full ${st.fill}`} aria-hidden="true" />
+      <span className={`grid size-12 shrink-0 place-items-center rounded-lg font-display text-lg font-bold ${st.tile}`} dir="ltr">{st.sym}</span>
+      <span className="min-w-0 truncate font-bold">{s.name}</span>
+    </>
+  );
+  return s.demo
+    ? <div className={cls}>{inner}</div>
+    : <button type="button" className={cls} aria-pressed={active} onClick={() => onPick(s.id)}>{inner}</button>;
+};
 
 export default function Home() {
   const [d, setD] = useState({ stages: [], grades: [], subjects: [], teachers: [] });
@@ -39,72 +65,129 @@ export default function Home() {
   const shown = showAll ? teachers : teachers.slice(0, 8);
   const subjName = (id) => d.subjects.find((s) => s.id === id)?.name;
   const wa = waLink('مرحبًا، أريد الاستفسار عن منصة سنتر السنتر');
-  const nav = [['#top', 'الرئيسية'], ['#teachers', 'المدرسون'], ['#features', 'المميزات'], ['#contact', 'تواصل معنا']];
+  const nav = [['top', 'الرئيسية'], ['teachers', 'المدرسون'], ['how', 'كيف تبدأ'], ['features', 'المميزات'], ['contact', 'تواصل معنا']];
+  const hasFilter = f.stageId || f.gradeId || f.subjectId;
+  const heroSubjects = (d.subjects.length ? d.subjects : SHOWCASE).slice(0, 6);
+  const pick = (id) => { setF({ stageId: '', gradeId: '', subjectId: f.subjectId === id ? '' : id }); setShowAll(false); go('teachers'); };
 
   return (
     <div id="top" className="min-h-screen bg-white">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <Logo />
-          <nav className="hidden gap-8 text-sm font-semibold md:flex">{nav.map(([h, t]) => <a key={h} href={h} className="hover:text-brand">{t}</a>)}</nav>
+          <nav className="hidden gap-7 text-sm font-semibold text-slate-700 md:flex">{nav.map(([id, t]) => <button key={id} type="button" onClick={() => go(id)} className="cursor-pointer transition hover:text-brand">{t}</button>)}</nav>
           <div className="flex items-center gap-2">
             <Link to="/login" className="hidden sm:block"><Btn variant="outline" className="!py-2 text-sm">تسجيل الدخول</Btn></Link>
             <Link to="/register"><Btn className="!py-2 text-sm">حساب جديد</Btn></Link>
-            <button className="grid size-10 place-items-center rounded-lg border border-slate-200 md:hidden" aria-label="القائمة" onClick={() => setMenu(!menu)}>☰</button>
+            <button type="button" className="grid size-10 cursor-pointer place-items-center rounded-lg border border-slate-200 md:hidden" aria-label="القائمة" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? '✕' : '☰'}</button>
           </div>
         </div>
-        {menu && <nav className="flex flex-col gap-1 border-t border-slate-100 px-4 py-2 md:hidden">{[...nav, ['#/login', 'تسجيل الدخول'], ['#/teacher-login', 'دخول المعلمين']].map(([h, t]) => <a key={h} href={h} onClick={() => setMenu(false)} className="rounded-lg px-2 py-2 font-medium hover:bg-brand-light">{t}</a>)}</nav>}
+        {menu && (
+          <nav className="flex flex-col gap-1 border-t border-slate-100 px-4 py-2 md:hidden">
+            {nav.map(([id, t]) => <button key={id} type="button" onClick={() => { setMenu(false); go(id); }} className="rounded-lg px-2 py-2 text-start font-medium hover:bg-brand-light">{t}</button>)}
+            <Link to="/login" onClick={() => setMenu(false)} className="rounded-lg px-2 py-2 font-medium hover:bg-brand-light">تسجيل الدخول</Link>
+            <Link to="/teacher-login" onClick={() => setMenu(false)} className="rounded-lg px-2 py-2 font-medium hover:bg-brand-light">دخول المعلمين</Link>
+          </nav>
+        )}
       </header>
 
-      <section className="bg-gradient-to-b from-[#e8f1fc] to-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-6 px-4 pt-10 md:grid-cols-2 md:pt-14">
+      <section className="grid-dark text-white">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-24 pt-12 md:grid-cols-[1.1fr_1fr] md:pb-28 md:pt-16">
           <div>
-            <h1 className="font-display text-3xl font-bold leading-[1.45] sm:text-4xl lg:text-5xl">منصتك التعليمية<br />لكل المراحل الدراسية</h1>
-            <p className="mt-4 max-w-md text-lg leading-8 text-slate-600">اختر مرحلتك وصفك ومادتك، واشترك مع المدرس المناسب لك.</p>
+            <h1 className="font-display text-3xl font-bold leading-[1.5] sm:text-4xl lg:text-5xl">كل المواد الدراسية<br />مع أفضل المدرسين في مكان واحد</h1>
+            <p className="mt-4 max-w-md text-lg leading-8 text-white/80">اختر مرحلتك وصفك ومادتك، واشترك مع المدرس المناسب لك.</p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link to="/register"><Btn className="!bg-accent px-7 !shadow-none hover:!brightness-95">ابدأ الآن</Btn></Link>
+              <Btn variant="outline" className="!border-white/40 !text-white hover:!bg-white/10" onClick={() => go('teachers')}>تصفح المدرسين</Btn>
+            </div>
+            {loaded && d.teachers.length > 0 && d.subjects.length > 0 && (
+              <p className="mt-6 text-sm text-white/70">اختر من بين {d.teachers.length} مدرس في {d.subjects.length} مادة دراسية.</p>
+            )}
           </div>
-          <div className="hidden justify-center md:flex"><Art /></div>
-        </div>
-        <div className="mx-auto max-w-6xl px-4 pb-10 pt-6">
-          <div className="flex flex-wrap gap-2 rounded-2xl bg-white p-3 shadow-md ring-1 ring-slate-100">
-            <select className={sel} value={f.stageId} onChange={(e) => setF({ stageId: e.target.value, gradeId: '', subjectId: '' })}><option value="">اختر المرحلة</option>{d.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-            <select className={sel} value={f.gradeId} onChange={(e) => setF({ ...f, gradeId: e.target.value, subjectId: '' })}><option value="">اختر الصف</option>{gradesOpt.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
-            <select className={sel} value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })}><option value="">اختر المادة</option>{subjectsOpt.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-            <a href="#teachers"><Btn className="h-11 !bg-accent !py-0 hover:!brightness-95">ابحث</Btn></a>
+          <div>
+            <p className="mb-3 text-sm font-semibold text-white/80">اضغط على المادة لعرض مدرسيها</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {heroSubjects.map((s) => <SubjectBook key={s.id} s={s} active={f.subjectId === s.id} onPick={pick} />)}
+            </div>
           </div>
         </div>
       </section>
 
-      <section id="teachers" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12">
-        <div className="mb-6 flex items-center justify-between">
+      <div className="relative z-10 mx-auto -mt-12 max-w-6xl px-4">
+        <div className="flex flex-wrap gap-2 rounded-2xl bg-white p-3 shadow-lg ring-1 ring-slate-200">
+          <select aria-label="المرحلة" className={sel} value={f.stageId} onChange={(e) => setF({ stageId: e.target.value, gradeId: '', subjectId: '' })}><option value="">اختر المرحلة</option>{d.stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+          <select aria-label="الصف" className={sel} value={f.gradeId} onChange={(e) => setF({ ...f, gradeId: e.target.value, subjectId: '' })}><option value="">اختر الصف</option>{gradesOpt.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
+          <select aria-label="المادة" className={sel} value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })}><option value="">اختر المادة</option>{subjectsOpt.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+          <Btn className="h-12 !bg-accent !py-0 hover:!brightness-95" onClick={() => go('teachers')}>ابحث</Btn>
+        </div>
+      </div>
+
+      <section id="teachers" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-2xl font-bold">نخبة من أفضل المدرسين</h2>
-          {teachers.length > 8 && <button onClick={() => setShowAll(!showAll)} className="text-sm font-semibold text-brand">{showAll ? 'عرض أقل' : 'عرض الكل'}</button>}
+          <div className="flex items-center gap-4">
+            {hasFilter && <button type="button" onClick={() => setF({ stageId: '', gradeId: '', subjectId: '' })} className="cursor-pointer rounded-full bg-brand-light px-3 py-1 text-sm font-semibold text-brand hover:bg-blue-100">مسح الاختيار ✕</button>}
+            {teachers.length > 8 && <button type="button" onClick={() => setShowAll(!showAll)} className="cursor-pointer text-sm font-semibold text-brand">{showAll ? 'عرض أقل' : 'عرض الكل'}</button>}
+          </div>
         </div>
         {!loaded ? <p className="text-slate-500">جاري التحميل…</p>
-          : shown.length === 0 ? <p className="rounded-xl bg-brand-light p-6 text-slate-600">{d.teachers.length ? 'لا يوجد مدرسون مطابقون لاختيارك.' : 'سيظهر المدرسون هنا فور إضافتهم من الإدارة.'}</p>
-          : <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{shown.map((t) => (
-              <div key={t.id} className="flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-sm">
-                {t.photoUrl ? <img src={t.photoUrl} alt="" className="size-20 rounded-full object-cover" />
-                  : <span className="grid size-20 place-items-center rounded-full bg-brand-light text-2xl font-bold text-brand">{initials(t.fullName)}</span>}
-                <h3 className="mt-3 font-bold">أ. {t.fullName}</h3>
-                <div className="mt-2 flex flex-wrap justify-center gap-1">{(t.subjectIds || []).map(subjName).filter(Boolean).slice(0, 2).map((n) => <span key={n} className="rounded-md bg-green-50 px-2 py-0.5 text-xs font-semibold text-green-700">{n}</span>)}</div>
-                <Link to="/register" className="mt-4 w-full"><Btn className="w-full !py-2 text-sm">اشترك الآن</Btn></Link>
-              </div>))}</div>}
+          : shown.length === 0 ? <p className="rounded-xl bg-brand-light p-6 text-slate-600">{d.teachers.length ? 'لا يوجد مدرسون مطابقون لاختيارك. جرّب مادة أو صفًا آخر.' : 'سيظهر المدرسون هنا فور إضافتهم من الإدارة.'}</p>
+          : <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{shown.map((t) => {
+              const names = (t.subjectIds || []).map(subjName).filter(Boolean);
+              return (
+                <div key={t.id} className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-center shadow-sm">
+                  <div className={`h-1.5 ${names.length ? styleOf(names[0]).fill : 'bg-brand'}`} aria-hidden="true" />
+                  <div className="flex flex-1 flex-col items-center p-4">
+                    {t.photoUrl ? <img src={t.photoUrl} alt="" className="size-20 rounded-full object-cover ring-4 ring-brand-light" />
+                      : <span className="grid size-20 place-items-center rounded-full bg-brand-light text-2xl font-bold text-brand">{initials(t.fullName)}</span>}
+                    <h3 className="mt-3 font-bold">أ. {t.fullName}</h3>
+                    <div className="mt-2 flex flex-wrap justify-center gap-1.5">{names.slice(0, 3).map((n) => <span key={n} className={`rounded-md px-2 py-0.5 text-xs font-semibold ${styleOf(n).tile}`}>{n}</span>)}</div>
+                    <Link to="/register" className="mt-auto w-full pt-4"><Btn className="w-full !py-2 text-sm">اشترك الآن</Btn></Link>
+                  </div>
+                </div>
+              );
+            })}</div>}
       </section>
 
-      <section id="features" className="bg-slate-50 py-12">
-        <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section id="how" className="scroll-mt-20 bg-slate-50 py-14">
+        <div className="mx-auto max-w-6xl px-4">
+          <h2 className="font-display text-2xl font-bold">كيف تبدأ؟</h2>
+          <ol className="mt-6 grid gap-5 md:grid-cols-3">
+            {[['أنشئ حسابك', 'سجّل بياناتك في دقيقة واحدة وادخل إلى لوحتك.'], ['اختر مدرسك', 'حدّد المرحلة والصف والمادة، ثم اشترك مع المدرس المناسب.'], ['ابدأ المذاكرة', 'شاهد المحاضرات، وحل الاختبارات، وسلّم الواجبات.']].map(([t, x], i) => (
+              <li key={t} className="flex gap-4 rounded-2xl bg-white p-5 ring-1 ring-slate-200">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand font-bold text-white">{i + 1}</span>
+                <span><span className="block font-bold">{t}</span><span className="mt-1 block text-sm leading-7 text-slate-600">{x}</span></span>
+              </li>))}
+          </ol>
+        </div>
+      </section>
+
+      <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14">
+        <h2 className="font-display text-2xl font-bold">كل ما تحتاجه للمذاكرة</h2>
+        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {[['محاضرات مرتبة', 'فيديوهات كل مادة مقسمة إلى وحدات ودروس.'], ['اختبارات وواجبات', 'حل الاختبارات وتسليم الواجبات ومتابعة الدرجات.'], ['مذكرات وملفات', 'ملخصات وملفات مراجعة ونماذج امتحانات.'], ['شهادات باسمك', 'شهادة برقم مميز عند إتمام الكورس.']].map(([t, x]) => (
-            <div key={t} className="rounded-2xl bg-white p-5 ring-1 ring-slate-200"><h3 className="font-bold text-brand">{t}</h3><p className="mt-2 text-sm leading-7 text-slate-600">{x}</p></div>))}
+            <div key={t} className="border-s-4 border-gold ps-4"><h3 className="font-bold text-brand">{t}</h3><p className="mt-2 text-sm leading-7 text-slate-600">{x}</p></div>))}
         </div>
       </section>
 
-      <section id="contact" className="mx-auto max-w-6xl px-4 py-12">
-        <div className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-brand-dark p-8 text-white">
+      <section id="contact" className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-14">
+        <div className="grid-dark flex flex-wrap items-center justify-between gap-5 rounded-2xl p-8 text-white">
           <div><h2 className="font-display text-2xl font-bold">محتاج مساعدة؟</h2><p className="mt-1 text-white/75">تواصل مع إدارة المنصة للاشتراك أو لاستعادة كلمة المرور.</p></div>
-          {wa ? <a href={wa} target="_blank" rel="noreferrer"><Btn className="!bg-accent px-7">راسلنا على واتساب</Btn></a> : <span className="text-sm text-white/60">سيظهر زر واتساب بعد ضبط رقم الإدارة.</span>}
+          {wa ? <a href={wa} target="_blank" rel="noreferrer"><Btn className="!bg-accent px-7 !shadow-none">راسلنا على واتساب</Btn></a> : <span className="text-sm text-white/60">سيظهر زر واتساب بعد ضبط رقم الإدارة.</span>}
         </div>
       </section>
-      <footer className="border-t border-slate-200 py-6 text-center text-sm text-slate-500">© سنتر السنتر – Center El Center</footer>
+
+      <footer className="border-t border-slate-200 bg-slate-50">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-6">
+          <Logo />
+          <nav className="flex gap-5 text-sm font-semibold text-slate-600">
+            <Link to="/login" className="hover:text-brand">تسجيل الدخول</Link>
+            <Link to="/register" className="hover:text-brand">حساب جديد</Link>
+            <Link to="/teacher-login" className="hover:text-brand">دخول المعلمين</Link>
+          </nav>
+          <p className="w-full text-sm text-slate-500 sm:w-auto">© سنتر السنتر – Center El Center</p>
+        </div>
+      </footer>
     </div>
   );
 }
