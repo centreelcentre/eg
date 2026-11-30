@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 import { Logo, Btn } from '../ui';
-import { waLink } from '../lib/phone';
 
 const sel = 'h-12 min-w-0 flex-1 basis-40 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand-light';
 const initials = (n = '') => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('');
@@ -55,6 +54,12 @@ const SubjectBook = ({ s, active, onPick }) => {
     : <button type="button" className={cls} aria-pressed={active} onClick={() => onPick(s.id)}>{inner}</button>;
 };
 
+const FACEBOOK = 'https://www.facebook.com/profile.php?id=61561671912514';
+const WHATSAPP = ['01124150115', '01558186187'];
+const waUrl = (n) => `https://wa.me/2${n}?text=${encodeURIComponent('مرحبًا، أريد الاستفسار عن منصة سنتر السنتر')}`;
+const WaIcon = ({ className }) => <Icon className={className}><path d="M3 21l1.6-4.7A8.5 8.5 0 1 1 8 19.5z" /><path d="M9 9.5c.3 2 2.5 4.2 4.5 4.5l1.2-1.2-1.8-1-.8.7c-.8-.4-1.5-1.1-1.9-1.9l.7-.8-1-1.8z" /></Icon>;
+const FbIcon = ({ className }) => <Icon className={className}><path fill="currentColor" stroke="none" d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21z" /></Icon>;
+
 const FeatureHead = ({ icon, tone, t, x, dark }) => (
   <div>
     <span className={`grid size-12 place-items-center rounded-2xl ${tone}`}><Icon className="size-6">{icon}</Icon></span>
@@ -83,7 +88,6 @@ export default function Home() {
     (!f.subjectId || s === f.subjectId) && (f.gradeId ? g === f.gradeId : !f.stageId || stageGrades.has(g))));
   const shown = showAll ? teachers : teachers.slice(0, 8);
   const subjName = (id) => d.subjects.find((s) => s.id === id)?.name;
-  const wa = waLink('مرحبًا، أريد الاستفسار عن منصة سنتر السنتر');
   const nav = [['top', 'الرئيسية'], ['teachers', 'المدرسون'], ['how', 'كيف تبدأ'], ['features', 'المميزات'], ['contact', 'تواصل معنا']];
   const hasFilter = f.stageId || f.gradeId || f.subjectId;
   const heroSubjects = (d.subjects.length ? d.subjects : SHOWCASE).slice(0, 6);
@@ -256,10 +260,23 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="contact" className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-14">
-        <div className="grid-dark flex flex-wrap items-center justify-between gap-5 rounded-2xl p-8 text-white">
-          <div><h2 className="font-display text-2xl font-bold">محتاج مساعدة؟</h2><p className="mt-1 text-white/75">تواصل مع إدارة المنصة للاشتراك أو لاستعادة كلمة المرور.</p></div>
-          {wa ? <a href={wa} target="_blank" rel="noreferrer"><Btn className="!bg-accent px-7 !shadow-none">راسلنا على واتساب</Btn></a> : <span className="text-sm text-white/60">سيظهر زر واتساب بعد ضبط رقم الإدارة.</span>}
+      <section id="contact" className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-16">
+        <div className="grid-dark grid items-center gap-8 rounded-3xl p-8 text-white md:grid-cols-[1fr_1.2fr] md:p-10">
+          <div>
+            <h2 className="font-display text-3xl font-bold">محتاج مساعدة؟</h2>
+            <p className="mt-2 leading-8 text-white/75">تواصل مع إدارة المنصة للاشتراك أو لاستعادة كلمة المرور.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {WHATSAPP.map((n) => (
+              <a key={n} href={waUrl(n)} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl bg-white/10 p-3 ring-1 ring-white/15 transition hover:-translate-y-0.5 hover:bg-white/20">
+                <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#25D366] text-white"><WaIcon className="size-6" /></span>
+                <span><span className="block text-xs text-white/70">واتساب</span><span className="block text-lg font-bold" dir="ltr">{n}</span></span>
+              </a>))}
+            <a href={FACEBOOK} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl bg-white/10 p-3 ring-1 ring-white/15 transition hover:-translate-y-0.5 hover:bg-white/20 sm:col-span-2">
+              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#1877F2] text-white"><FbIcon className="size-6" /></span>
+              <span><span className="block text-xs text-white/70">فيسبوك</span><span className="block font-bold">تابعنا على فيسبوك</span></span>
+            </a>
+          </div>
         </div>
       </section>
 
@@ -271,6 +288,10 @@ export default function Home() {
             <Link to="/register" className="hover:text-brand">حساب جديد</Link>
             <Link to="/teacher-login" className="hover:text-brand">دخول المعلمين</Link>
           </nav>
+          <div className="flex gap-2">
+            {WHATSAPP.map((n) => <a key={n} href={waUrl(n)} target="_blank" rel="noreferrer" aria-label={`واتساب ${n}`} className="grid size-10 place-items-center rounded-full bg-white text-[#25D366] ring-1 ring-slate-200 transition hover:bg-[#25D366] hover:text-white"><WaIcon className="size-5" /></a>)}
+            <a href={FACEBOOK} target="_blank" rel="noreferrer" aria-label="فيسبوك" className="grid size-10 place-items-center rounded-full bg-white text-[#1877F2] ring-1 ring-slate-200 transition hover:bg-[#1877F2] hover:text-white"><FbIcon className="size-5" /></a>
+          </div>
           <p className="w-full text-sm text-slate-500 sm:w-auto">© سنتر السنتر – Center El Center</p>
         </div>
       </footer>
