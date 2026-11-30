@@ -31,6 +31,15 @@ const go = (id) => {
   document.getElementById(id)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
 };
 
+const Icon = ({ children, className = 'size-7' }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">{children}</svg>
+);
+const STEPS = [
+  { t: 'أنشئ حسابك', x: 'سجّل بياناتك في دقيقة واحدة وادخل إلى لوحتك الشخصية.', icon: <><path d="M15 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6M16 11h6" /></> },
+  { t: 'اختر مدرسك', x: 'حدّد المرحلة والصف والمادة، ثم اشترك مع المدرس المناسب لك.', icon: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></> },
+  { t: 'ابدأ المذاكرة', x: 'شاهد المحاضرات، وحل الاختبارات، وسلّم الواجبات من مكان واحد.', icon: <><circle cx="12" cy="12" r="9" /><path d="m10 8.5 5 3.5-5 3.5z" /></> },
+];
+
 const SubjectBook = ({ s, active, onPick }) => {
   const st = styleOf(s.name);
   const cls = `flex items-center gap-3 rounded-xl bg-white p-3 text-start text-brand-dark shadow-sm transition ${active ? 'ring-2 ring-gold' : 'ring-1 ring-white/20'} ${s.demo ? '' : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md'}`;
@@ -149,14 +158,24 @@ export default function Home() {
             })}</div>}
       </section>
 
-      <section id="how" className="scroll-mt-20 bg-slate-50 py-14">
+      <section id="how" className="grid-paper scroll-mt-20 py-16">
         <div className="mx-auto max-w-6xl px-4">
-          <h2 className="font-display text-2xl font-bold">كيف تبدأ؟</h2>
-          <ol className="mt-6 grid gap-5 md:grid-cols-3">
-            {[['أنشئ حسابك', 'سجّل بياناتك في دقيقة واحدة وادخل إلى لوحتك.'], ['اختر مدرسك', 'حدّد المرحلة والصف والمادة، ثم اشترك مع المدرس المناسب.'], ['ابدأ المذاكرة', 'شاهد المحاضرات، وحل الاختبارات، وسلّم الواجبات.']].map(([t, x], i) => (
-              <li key={t} className="flex gap-4 rounded-2xl bg-white p-5 ring-1 ring-slate-200">
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand font-bold text-white">{i + 1}</span>
-                <span><span className="block font-bold">{t}</span><span className="mt-1 block text-sm leading-7 text-slate-600">{x}</span></span>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="font-display text-3xl font-bold">كيف تبدأ؟</h2>
+              <p className="mt-2 text-slate-600">ثلاث خطوات بسيطة وتبدأ رحلتك الدراسية.</p>
+            </div>
+            <Link to="/register"><Btn className="px-7">ابدأ الآن</Btn></Link>
+          </div>
+          <ol className="mt-10 grid gap-8 md:grid-cols-3">
+            {STEPS.map((st, i) => (
+              <li key={st.t} className="group relative rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:ring-brand/30">
+                <span className="pointer-events-none absolute top-3 end-5 select-none font-display text-7xl font-bold text-slate-100 transition group-hover:text-brand-light" aria-hidden="true">0{i + 1}</span>
+                <span className="relative grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-brand to-brand-dark text-white shadow-lg shadow-brand/30 transition group-hover:scale-105"><Icon>{st.icon}</Icon></span>
+                <h3 className="relative mt-5 text-lg font-bold">{st.t}</h3>
+                <p className="relative mt-2 text-sm leading-7 text-slate-600">{st.x}</p>
+                <span className="absolute inset-x-0 bottom-0 h-1 origin-center rounded-b-2xl scale-x-0 bg-gold transition duration-300 group-hover:scale-x-100" aria-hidden="true" />
+                {i < STEPS.length - 1 && <Icon className="absolute -end-7 top-12 hidden size-6 text-brand/40 md:block"><path d="M15 6l-6 6 6 6" /></Icon>}
               </li>))}
           </ol>
         </div>
