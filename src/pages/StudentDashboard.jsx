@@ -39,16 +39,15 @@ export default function StudentDashboard() {
 
       const safe = async (q) => { try { return (await getDocs(q)).docs.map((d) => ({ id: d.id, ...d.data() })); } catch { return []; } };
       const mine = (c) => safe(query(collection(db, c), where('studentId', '==', uid)));
-      const [enr, teachers, subjects, attempts, subs, certs, contests] = await Promise.all([
+      const [enr, teachers, subjects, attempts, subs, certs] = await Promise.all([
         mine('enrollments'), safe(collection(db, 'teachers')), safe(collection(db, 'subjects')),
         mine('examAttempts'), mine('assignmentSubmissions'), mine('certificates'),
-        safe(query(collection(db, 'contests'), where('published', '==', true))),
       ]);
       const isActive = (e) => e.status === 'active' && ms(e.endDate) > Date.now();
       const active = enr.filter(isActive);
       // قواعد الأمان تشترط تحديد المدرس والمادة والنشر في كل استعلام
       const byEnr = async (c) => (await Promise.all(active.map((e) => safe(query(collection(db, c), where('published', '==', true), where('teacherId', '==', e.teacherId), where('subjectId', '==', e.subjectId)))))).flat();
-      const [videos, exams, files, assignments] = await Promise.all(['videos', 'exams', 'resources', 'assignments'].map(byEnr));
+      const [videos, exams, files, assignments, contests] = await Promise.all(['videos', 'exams', 'resources', 'assignments', 'contests'].map(byEnr));
       setData({ enr, active, videos, exams, files, assignments, contests, certs, attempts, subs,
         tName: (id) => teachers.find((t) => t.id === id)?.fullName || '—', sName: (id) => subjects.find((x) => x.id === id)?.name || '—' });
     })().catch(() => setErr('تعذر تحميل بياناتك'));
