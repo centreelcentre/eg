@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '../dropdown';
 import { ytId } from '../lib/yt';
+import { loadFile } from '../lib/fileStore';
 
 // ---------- أدوات مشتركة ----------
 export const I = {
@@ -127,6 +128,28 @@ export function Exams({ items, ctx }) {
 }
 
 // ---------- الملفات ----------
+// تحميل ملف مخزَّن داخل Firestore: نجمّع أجزاءه ثم نحفظه على جهاز الطالب
+function Download({ x }) {
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState(false);
+  const run = async () => {
+    setBusy(true); setErr(false);
+    try {
+      const url = URL.createObjectURL(await loadFile(x.id, x));
+      const a = document.createElement('a'); a.href = url; a.download = x.fileName || x.title;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch { setErr(true); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      {err && <Chip tone="red">تعذر التحميل</Chip>}
+      <button type="button" onClick={run} disabled={busy} className="shine inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-br from-brand to-brand-dark px-4 py-2 text-sm font-bold text-white shadow-sm shadow-brand/25 transition hover:-translate-y-0.5 hover:shadow-md disabled:cursor-wait disabled:opacity-70">
+        {busy ? 'جاري التحميل…' : 'تحميل'}<Icon className="size-4"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" /></Icon>
+      </button>
+    </>
+  );
+}
+
 const extOf = (u = '') => (u.split('?')[0].split('.').pop() || '').toLowerCase().slice(0, 4);
 export function Files({ items, ctx }) {
   if (!items.length) return <Empty icon={I.file} title="لا توجد ملفات بعد" text="ستظهر هنا المذكرات والملخصات ونماذج الامتحانات التي ينشرها مدرسوك." />;
@@ -137,7 +160,7 @@ export function Files({ items, ctx }) {
         return (
           <Row key={x.id} icon={I.file} tone={ext === 'pdf' ? 'red' : 'amber'} title={x.title}
             sub={<><Who x={x} ctx={ctx} />{ext && <span className="font-bold uppercase text-slate-400" dir="ltr">{ext}</span>}</>}
-            end={<LinkBtn href={x.url}>فتح / تحميل</LinkBtn>} />);
+            end={x.kind === 'file' ? <Download x={x} /> : <LinkBtn href={x.url}>فتح الرابط</LinkBtn>} />);
       })}
     </ul>
   );
