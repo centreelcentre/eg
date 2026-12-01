@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ---------- أدوات مساعدة (الدور يُقرأ من users/{uid}) ----------------
+    // ---------- أدوات مساعدة (الدور يُقرأ من users/{uid}) --------------
     function signedIn() { return request.auth != null; }
     function userPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
     function hasRole(r) {
@@ -31,7 +31,8 @@ service cloud.firestore {
            get(/databases/$(database)/documents/teachers/$(request.auth.uid)).data.assignments;
     }
 
-    // ---------- المحتوى (كورسات، دروس، فيديوهات، اختبارات، واجبات، ملفات) ----------
+    // ---------- المحتوى (كورسات، دروس، فيديوهات، اختبارات، مسابقات، واجبات، ملفات) ----------
+    // المدرس: يقرأ ويكتب محتواه فقط وفي موادّه وصفوفه المسندة له. الأدمن: كل شيء. الطالب: المنشور فقط لاشتراك فعّال.
     function contentRead() {
       return isAdmin()
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
@@ -51,10 +52,10 @@ service cloud.firestore {
     function contentDelete() { return isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid); }
 
     match /{coll}/{id} {
-      allow read: if coll in ['courses','lessons','videos','exams','assignments','resources'] && contentRead();
-      allow create: if coll in ['courses','lessons','videos','exams','assignments','resources'] && contentCreate();
-      allow update: if coll in ['courses','lessons','videos','exams','assignments','resources'] && contentUpdate();
-      allow delete: if coll in ['courses','lessons','videos','exams','assignments','resources'] && contentDelete();
+      allow read: if coll in ['courses','lessons','videos','exams','assignments','resources','contests'] && contentRead();
+      allow create: if coll in ['courses','lessons','videos','exams','assignments','resources','contests'] && contentCreate();
+      allow update: if coll in ['courses','lessons','videos','exams','assignments','resources','contests'] && contentUpdate();
+      allow delete: if coll in ['courses','lessons','videos','exams','assignments','resources','contests'] && contentDelete();
     }
 
     // ---------- بيانات مرجعية ----------
@@ -157,19 +158,6 @@ service cloud.firestore {
       allow update: if isTeacher() && resource.data.teacherId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['score','feedback','status']);
       allow delete: if isAdmin();
-    }
-
-    // ---------- المسابقات ----------
-    // الطالب يقرأ المنشور فقط (الاستعلام يجب أن يحتوي where published == true).
-    // الأدمن والمدرس ينشئان ويعدّلان (المدرس على مسابقاته فقط).
-    match /contests/{id} {
-      allow read: if isAdmin()
-        || (isStudent() && resource.data.published == true)
-        || (isTeacher() && resource.data.teacherId == request.auth.uid);
-      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherId == request.auth.uid);
-      allow update: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid
-        && request.resource.data.teacherId == request.auth.uid);
-      allow delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
     }
 
     // ---------- الشهادات والإشعارات والسجل ----------
