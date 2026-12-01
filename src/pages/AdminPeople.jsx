@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collection, doc, getDocs, limit, query, serverTimestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { createUserWithEmailAndPassword, signOut } from 'firebase/auth';
-import { deleteObject, ref } from 'firebase/storage';
-import { db, secondaryAuth, storage } from '../firebase';
+import { db, secondaryAuth } from '../firebase';
+import { deleteChunks } from '../lib/fileStore';
 import { Card, Btn, Field, inputCls, ErrorBox } from '../ui';
 import { normalizePhone, phoneToEmail } from '../lib/phone';
 
@@ -73,7 +73,7 @@ export function Teachers() {
     try {
       for (const c of ['videos', 'exams', 'contests', 'resources', 'questions']) {
         const docs = (await getDocs(query(collection(db, c), where('teacherId', '==', t.id)))).docs;
-        if (c === 'resources') for (const d of docs) { if (d.data().storagePath) await deleteObject(ref(storage, d.data().storagePath)).catch(() => {}); }
+        if (c === 'resources') for (const d of docs) { if (d.data().kind === 'file') await deleteChunks(d.id).catch(() => {}); }
         for (let i = 0; i < docs.length; i += 400) { const b = writeBatch(db); docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
       }
       const b = writeBatch(db);
