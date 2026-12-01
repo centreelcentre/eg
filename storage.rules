@@ -1,0 +1,18 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // دور المستخدم يُقرأ من Firestore (قواعد عبر الخدمات)
+    function me() { return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data; }
+    function staff() { return request.auth != null && me().active == true && (me().role == 'teacher' || me().role == 'admin'); }
+    function owns(teacherId) { return me().role == 'admin' || request.auth.uid == teacherId; }
+
+    // ملفات المدرسين: resources/{teacherId}/{اسم الملف}
+    match /resources/{teacherId}/{file} {
+      allow read: if request.auth != null;
+      allow create, update: if staff() && owns(teacherId)
+        && request.resource.size < 25 * 1024 * 1024;     // 25 ميجا كحد أقصى
+      allow delete: if staff() && owns(teacherId);
+    }
+  }
+}
