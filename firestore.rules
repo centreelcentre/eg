@@ -58,6 +58,20 @@ service cloud.firestore {
       allow delete: if coll in ['courses','lessons','videos','exams','assignments','resources','contests'] && contentDelete();
     }
 
+    // ---------- أجزاء الملفات المرفوعة (بديل Storage المجاني) ----------
+    // كل ملف يُخزَّن كأجزاء ~750KB في resources/{id}/chunks. الصلاحية تتبع وثيقة الملف الأم.
+    match /resources/{rid}/chunks/{cid} {
+      function parent() { return get(/databases/$(database)/documents/resources/$(rid)).data; }
+      allow read: if isAdmin()
+        || (isTeacher() && parent().teacherId == request.auth.uid)
+        || (isStudent() && parent().published == true && hasAccess(parent().teacherId, parent().subjectId));
+      allow create, update: if isAdmin()
+        || (isTeacher() && parent().teacherId == request.auth.uid
+            && request.resource.data.keys().hasOnly(['i','data'])
+            && request.resource.data.data.size() <= 800000);
+      allow delete: if isAdmin() || (isTeacher() && parent().teacherId == request.auth.uid);
+    }
+
     // ---------- بيانات مرجعية ----------
     match /stages/{id} { allow read: if true; allow write: if isAdmin(); }
     match /grades/{id} { allow read: if true; allow write: if isAdmin(); }
