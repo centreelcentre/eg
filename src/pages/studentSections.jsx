@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '../dropdown';
+import { ytId } from '../lib/yt';
 
 // ---------- أدوات مشتركة ----------
 export const I = {
@@ -56,7 +57,10 @@ const LinkBtn = ({ href, children }) => href ? (
   </a>) : null;
 
 // ---------- الفيديوهات ----------
-const ytId = (u = '') => u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/)?.[1];
+// الطالب لا يرى رابط الفيديو: نخزّن المعرّف فقط ونشغّل الفيديو داخل نافذة، مع علامة مائية باسم الطالب.
+const embedSrc = (id) => `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&disablekb=1`;
+const vid = (v) => v.videoId || ytId(v.url);
+const noMenu = (e) => e.preventDefault();
 
 export function Videos({ items, ctx }) {
   const [open, setOpen] = useState(null);
@@ -66,33 +70,32 @@ export function Videos({ items, ctx }) {
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [open]);
-  if (!items.length) return <Empty icon={I.play} title="لا توجد فيديوهات بعد" text="ستظهر هنا محاضرات مدرسيك بعد تفعيل اشتراكك ونشر المحتوى." />;
+  const playable = items.filter(vid);
+  if (!playable.length) return <Empty icon={I.play} title="لا توجد فيديوهات بعد" text="ستظهر هنا محاضرات مدرسيك بعد تفعيل اشتراكك ونشر المحتوى." />;
   return (
     <>
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-        {items.map((v) => {
-          const id = ytId(v.url);
-          return (
-            <button key={v.id} type="button" onClick={() => (id ? setOpen(v) : window.open(v.url, '_blank', 'noopener'))}
-              className="group cursor-pointer overflow-hidden rounded-2xl bg-white text-start shadow-sm ring-1 ring-slate-200 transition duration-300 hover:-translate-y-1 hover:shadow-xl">
-              <div className="relative aspect-video bg-gradient-to-br from-brand to-brand-dark">
-                {id && <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" className="size-full object-cover" />}
-                <span className="absolute inset-0 grid place-items-center bg-brand-dark/30 transition group-hover:bg-brand-dark/50">
-                  <span className="grid size-14 place-items-center rounded-full bg-white/95 text-brand shadow-lg transition duration-300 group-hover:scale-110"><Icon className="size-7"><path d="m9 7 8 5-8 5z" fill="currentColor" /></Icon></span>
-                </span>
-              </div>
-              <div className="p-4">
-                <h3 className="font-bold leading-7">{v.title}</h3>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500"><Who x={v} ctx={ctx} /></div>
-              </div>
-            </button>);
-        })}
+        {playable.map((v) => (
+          <button key={v.id} type="button" onClick={() => setOpen(v)}
+            className="group cursor-pointer overflow-hidden rounded-2xl bg-white text-start shadow-sm ring-1 ring-slate-200 transition duration-300 hover:-translate-y-1 hover:shadow-xl">
+            <div className="grid-dark relative grid aspect-video place-items-center">
+              <span className="grid size-14 place-items-center rounded-full bg-white/95 text-brand shadow-lg transition duration-300 group-hover:scale-110"><Icon className="size-7"><path d="m9 7 8 5-8 5z" fill="currentColor" /></Icon></span>
+            </div>
+            <div className="p-4">
+              <h3 className="font-bold leading-7">{v.title}</h3>
+              {v.description && <p className="mt-1 line-clamp-2 text-sm leading-6 text-slate-500">{v.description}</p>}
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500"><Who x={v} ctx={ctx} /></div>
+            </div>
+          </button>))}
       </div>
       {open && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-brand-dark/80 p-4" role="dialog" aria-modal="true" aria-label={open.title} onClick={() => setOpen(null)}>
+        <div className="fixed inset-0 z-50 grid place-items-center bg-brand-dark/80 p-4" role="dialog" aria-modal="true" aria-label={open.title} onClick={() => setOpen(null)} onContextMenu={noMenu}>
           <div className="fade-in w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="aspect-video bg-black">
-              <iframe className="size-full" src={`https://www.youtube-nocookie.com/embed/${ytId(open.url)}?rel=0`} title={open.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+            <div className="relative aspect-video select-none bg-black" onContextMenu={noMenu}>
+              <iframe className="size-full" src={embedSrc(vid(open))} title={open.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+              {/* يغطي شريط العنوان وزر المشاركة/نسخ الرابط في أعلى المشغّل */}
+              <div className="absolute inset-x-0 top-0 h-16" onContextMenu={noMenu} aria-hidden="true" />
+              <span className="pointer-events-none absolute bottom-16 start-4 text-xs font-bold text-white/40" aria-hidden="true">{ctx.student.fullName} • {ctx.student.phone}</span>
             </div>
             <div className="flex items-center justify-between gap-3 p-4">
               <h3 className="font-bold">{open.title}</h3>
@@ -115,7 +118,7 @@ export function Exams({ items, ctx }) {
         const score = a?.gradingStatus === 'graded' && a.totalScore !== undefined ? `${a.totalScore}${x.totalMarks ? ` / ${x.totalMarks}` : ''}` : '';
         return (
           <Row key={x.id} icon={I.quiz} tone="green" title={x.title}
-            sub={<><Who x={x} ctx={ctx} />{x.durationMin ? <span className="flex items-center gap-1"><Icon className="size-3.5">{I.clock}</Icon>{x.durationMin} دقيقة</span> : null}</>}
+            sub={<><Who x={x} ctx={ctx} />{x.durationMin ? <span className="flex items-center gap-1"><Icon className="size-3.5">{I.clock}</Icon>{x.durationMin} دقيقة</span> : null}{x.questions?.length ? <span>{x.questions.length} سؤال</span> : null}</>}
             chips={<>{score && <span className="rounded-lg bg-emerald-600 px-3 py-1 text-sm font-bold text-white">{score}</span>}<Chip tone={st[1]}>{st[0]}</Chip></>}
             end={!a && <LinkBtn href={x.url}>فتح الاختبار</LinkBtn>} />);
       })}
@@ -130,7 +133,7 @@ export function Files({ items, ctx }) {
   return (
     <ul className="space-y-3">
       {items.map((x) => {
-        const ext = extOf(x.url);
+        const ext = extOf(x.fileName || x.url);
         return (
           <Row key={x.id} icon={I.file} tone={ext === 'pdf' ? 'red' : 'amber'} title={x.title}
             sub={<><Who x={x} ctx={ctx} />{ext && <span className="font-bold uppercase text-slate-400" dir="ltr">{ext}</span>}</>}
@@ -162,7 +165,7 @@ export function Assignments({ items, ctx }) {
 }
 
 // ---------- المسابقات ----------
-export function Contests({ items }) {
+export function Contests({ items, ctx }) {
   if (!items.length) return <Empty icon={I.trophy} title="لا توجد مسابقات حاليًا" text="تابع هذا القسم، ستظهر هنا مسابقات المنصة وجوائزها فور الإعلان عنها." />;
   const now = Date.now();
   return (
@@ -179,6 +182,7 @@ export function Contests({ items }) {
             </div>
             <h3 className="mt-3 text-lg font-bold">{x.title}</h3>
             {x.description && <p className="mt-1 text-sm leading-7 text-slate-600">{x.description}</p>}
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500"><Who x={x} ctx={ctx} /></div>
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
               {s ? <span>تبدأ: {fmtDate(x.startAt)}</span> : null}{e ? <span>تنتهي: {fmtDate(x.endAt)}</span> : null}
               {x.prize && <span className="font-bold text-amber-700">الجائزة: {x.prize}</span>}
