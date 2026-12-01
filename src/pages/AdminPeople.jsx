@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collection, doc, getDocs, limit, query, serverTimestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { createUserWithEmailAndPassword, signOut } from 'firebase/auth';
-import { db, secondaryAuth } from '../firebase';
+import { deleteObject, ref } from 'firebase/storage';
+import { db, secondaryAuth, storage } from '../firebase';
 import { Card, Btn, Field, inputCls, ErrorBox } from '../ui';
 import { normalizePhone, phoneToEmail } from '../lib/phone';
 
@@ -64,6 +65,26 @@ export function Teachers() {
   };
   const setActive = async (id, active) => { try { await updateDoc(doc(db, 'users', id), { active }); await load(); } catch { setErr('تعذر تغيير الحالة'); } };
 
+  // حذف مدرس: يحذف ملفه ومحتواه كله (فيديوهات/اختبارات/مسابقات/ملفات) ويعطّل حسابه.
+  // حساب الدخول نفسه (Authentication) لا يُحذف من المتصفح، فيبقى رقم هاتفه محجوزًا.
+  const removeTeacher = async (t) => {
+    if (!confirm(`حذف المدرس "${t.fullName}" وكل محتواه (فيديوهات، اختبارات، مسابقات، ملفات) نهائيًا؟\nلا يمكن التراجع عن ذلك.`)) return;
+    setErr(''); setOk(''); setBusy(true);
+    try {
+      for (const c of ['videos', 'exams', 'contests', 'resources', 'questions']) {
+        const docs = (await getDocs(query(collection(db, c), where('teacherId', '==', t.id)))).docs;
+        if (c === 'resources') for (const d of docs) { if (d.data().storagePath) await deleteObject(ref(storage, d.data().storagePath)).catch(() => {}); }
+        for (let i = 0; i < docs.length; i += 400) { const b = writeBatch(db); docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
+      }
+      const b = writeBatch(db);
+      b.delete(doc(db, 'teachers', t.id));
+      b.update(doc(db, 'users', t.id), { active: false, deleted: true });
+      await b.commit();
+      if (editId === t.id) { setForm(empty); setEditId(null); }
+      setOk(`تم حذف المدرس "${t.fullName}" ومحتواه.`); await load();
+    } catch { setErr('تعذر حذف المدرس. حاول مرة أخرى.'); } finally { setBusy(false); }
+  };
+
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <Card className="h-fit">
@@ -98,11 +119,12 @@ export function Teachers() {
                 <div className="flex gap-2">
                   <Btn variant="ghost" onClick={() => { setEditId(t.id); setForm({ fullName: t.fullName, phone: '', password: '', assignments: t.assignments || [] }); }}>تعديل</Btn>
                   <Btn variant="ghost" onClick={() => setActive(t.id, u?.active === false)}>{u?.active === false ? 'تفعيل' : 'تعطيل'}</Btn>
+                  <Btn variant="ghost" className="!text-red-600" disabled={busy} onClick={() => removeTeacher(t)}>حذف</Btn>
                 </div>
               </li>); })}
           </ul>
         )}
-        <p className="mt-4 text-xs text-slate-400">ملاحظة: على الخطة المجانية لا يمكن إعادة تعيين كلمة مرور مدرس من هنا. إن نسيها، عطّل حسابه وأنشئ حسابًا جديدًا.</p>
+        <p className="mt-4 text-xs text-slate-400">ملاحظة: على الخطة المجانية لا يمكن إعادة تعيين كلمة مرور مدرس من هنا. إن نسيها، عطّل حسابه وأنشئ حسابًا جديدًا. حذف المدرس يحذف ملفه ومحتواه، لكن رقم هاتفه يبقى محجوزًا لأن حساب الدخول لا يُحذف من المتصفح.</p>
       </Card>
     </div>
   );
