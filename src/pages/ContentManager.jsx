@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
-import { deleteObject, getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
-import { db, storage } from '../firebase';
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { db } from '../firebase';
+import { saveFile, deleteChunks, MAX_FILE_MB } from '../lib/fileStore';
 import { Btn, Field, ErrorBox, inputCls } from '../ui';
 import { Icon, Dropdown } from '../dropdown';
 import { I, Chip, Empty, ms, fmtDate } from './studentSections';
@@ -20,7 +20,7 @@ const KINDS = {
   files: { coll: 'resources', label: 'الملفات', one: 'ملف', icon: I.file, tone: 'bg-violet-50 text-violet-700' },
 };
 const FILE_EXT = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt', 'csv', 'zip', 'rar', 'jpg', 'jpeg', 'png', 'mp3', 'mp4'];
-const MAX_MB = 25;
+const MAX_MB = MAX_FILE_MB;
 const fmtSize = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const byNew = (a, b) => ms(b.createdAt) - ms(a.createdAt);
 const toInput = (t) => { const m = ms(t); return m ? new Date(m - new Date(m).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''; };
@@ -81,7 +81,7 @@ function Editor({ kind, teacherId, pairs, initial, onClose, onSaved }) {
     if (!p) return setErr('اختر المادة والصف');
     if (!f.title.trim()) return setErr('اكتب العنوان');
     const base = { title: f.title.trim(), subjectId: p.subjectId, gradeId: p.gradeId, teacherId, published: f.published };
-    let data = { ...base }; let exam = null; let oldPath = '';
+    let data = { ...base }; let exam = null;
 
     if (kind === 'videos') {
       let videoId = initial?.videoId || '';
@@ -116,20 +116,27 @@ function Editor({ kind, teacherId, pairs, initial, onClose, onSaved }) {
       if (kind === 'files') {
         if (f.mode === 'link') {
           if (!/^https?:\/\//i.test(f.link.trim())) { setBusy(false); return setErr('اكتب رابطًا صحيحًا يبدأ بـ https://'); }
-          data = { ...base, kind: 'link', url: f.link.trim(), storagePath: '', fileName: '', size: 0, contentType: '' };
-          oldPath = initial?.storagePath || '';
+          const link = { ...base, kind: 'link', url: f.link.trim(), fileName: '', size: 0, contentType: '', chunks: 0 };
+          if (editing) { await updateDoc(doc(db, 'resources', initial.id), link); if (initial.kind === 'file') await deleteChunks(initial.id); }
+          else await addDoc(collection(db, 'resources'), { ...link, createdAt: serverTimestamp() });
         } else if (f.file) {
           const ext = f.file.name.split('.').pop().toLowerCase();
           if (!FILE_EXT.includes(ext)) { setBusy(false); return setErr(`صيغة غير مدعومة. المسموح: ${FILE_EXT.join(', ')}`); }
-          if (f.file.size > MAX_MB * 1048576) { setBusy(false); return setErr(`الحد الأقصى للملف ${MAX_MB} ميجا`); }
-          const path = `resources/${teacherId}/${Date.now()}_${f.file.name.replace(/[^\w.\u0600-\u06FF-]+/g, '_')}`;
-          const task = uploadBytesResumable(ref(storage, path), f.file, f.file.type ? { contentType: f.file.type } : undefined);
-          await new Promise((res, rej) => task.on('state_changed', (s) => setProgress(Math.round((100 * s.bytesTransferred) / s.totalBytes)), rej, res));
-          data = { ...base, kind: 'file', url: await getDownloadURL(task.snapshot.ref), storagePath: path, fileName: f.file.name, size: f.file.size, contentType: f.file.type || '' };
-          oldPath = initial?.storagePath || '';
+          if (f.file.size > MAX_MB * 1048576) { setBusy(false); return setErr(`الحد الأقصى للملف ${MAX_MB} ميجا. للملفات الأكبر استخدم "رابط خارجي"`); }
+          const rid = initial?.id || doc(collection(db, 'resources')).id;
+          const rref = doc(db, 'resources', rid);
+          const meta = { kind: 'file', url: '', fileName: f.file.name, size: f.file.size, contentType: f.file.type || '' };
+          try {
+            // يبقى الملف "مسودة" أثناء الرفع حتى لا يراه الطلاب ناقصًا
+            if (editing) { await updateDoc(rref, { published: false }); await deleteChunks(rid); await updateDoc(rref, { ...base, ...meta, published: false, chunks: 0 }); }
+            else await setDoc(rref, { ...base, ...meta, published: false, chunks: 0, createdAt: serverTimestamp() });
+            const n = await saveFile(rid, f.file, setProgress);
+            await updateDoc(rref, { published: f.published, chunks: n });
+          } catch (x) { if (!editing) { await deleteChunks(rid).catch(() => {}); await deleteDoc(rref).catch(() => {}); } throw x; }
         } else if (editing && initial.kind === 'file') {
-          data = { ...base, kind: 'file', url: initial.url, storagePath: initial.storagePath, fileName: initial.fileName, size: initial.size, contentType: initial.contentType || '' };
+          await updateDoc(doc(db, 'resources', initial.id), base);
         } else { setBusy(false); return setErr('اختر ملفًا للرفع'); }
+        onSaved(); return;
       }
 
       if (kind === 'exams') {
@@ -141,10 +148,9 @@ function Editor({ kind, teacherId, pairs, initial, onClose, onSaved }) {
       } else if (editing) await updateDoc(doc(db, K.coll, initial.id), data);
       else await addDoc(collection(db, K.coll), { ...data, createdAt: serverTimestamp() });
 
-      if (oldPath) await deleteObject(ref(storage, oldPath)).catch(() => {});
       onSaved();
     } catch (x) {
-      setErr(String(x?.code || '').startsWith('storage/') ? 'تعذر رفع الملف. تأكد من تفعيل Firebase Storage ونشر قواعده، أو استخدم رابطًا خارجيًا' : 'تعذر الحفظ، حاول مرة أخرى');
+      setErr(x?.code === 'resource-exhausted' ? 'تم تجاوز الحصة اليومية المجانية لـ Firestore، حاول غدًا أو استخدم رابطًا خارجيًا' : 'تعذر الحفظ، حاول مرة أخرى');
     } finally { setBusy(false); }
   };
 
@@ -249,9 +255,9 @@ function Panel({ kind, teacherId, pairs, subjectName }) {
   const remove = async (x) => {
     if (!confirm(`حذف "${x.title}" نهائيًا؟`)) return;
     try {
+      if (kind === 'files' && x.kind === 'file') await deleteChunks(x.id);
       await deleteDoc(doc(db, K.coll, x.id));
       if (kind === 'exams') await deleteDoc(doc(db, 'questions', x.id)).catch(() => {});
-      if (kind === 'files' && x.storagePath) await deleteObject(ref(storage, x.storagePath)).catch(() => {});
       await load();
     } catch { setErr('تعذر الحذف'); }
   };
