@@ -4,6 +4,7 @@ import { db } from '../firebase';
 import { Card, Btn, Field, inputCls, ErrorBox } from '../ui';
 import Shell from './Shell';
 import { Teachers, Students } from './AdminPeople';
+import { AdminContent } from './ContentManager';
 
 const TABS = [
   { id: 'stages', label: 'المراحل', fields: [{ key: 'name', label: 'اسم المرحلة', type: 'text', required: true }, { key: 'order', label: 'الترتيب', type: 'number' }] },
@@ -96,6 +97,7 @@ export default function AdminDashboard() {
   const sections = [
     ...TABS.map((t) => ({ id: t.id, label: t.label, render: () => <Crud tab={t} /> })),
     { id: 'teachers', label: 'المدرسون', render: () => <Teachers /> },
+    { id: 'content', label: 'محتوى المدرسين', render: () => <AdminContent /> },
     { id: 'students', label: 'الطلاب', render: () => <Students /> },
   ];
   const [cur, setCur] = useState(sections[0].id);
