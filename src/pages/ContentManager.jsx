@@ -13,7 +13,7 @@ const X = {
   upload: <path d="M12 16V4m0 0-4 4m4-4 4 4M5 20h14" />,
   user: I.user,
 };
-const KINDS = {
+export const KINDS = {
   videos: { coll: 'videos', label: 'الفيديوهات', one: 'فيديو', icon: I.play, tone: 'bg-blue-50 text-blue-700' },
   exams: { coll: 'exams', label: 'الاختبارات', one: 'اختبار', icon: I.quiz, tone: 'bg-emerald-50 text-emerald-700' },
   contests: { coll: 'contests', label: 'المسابقات', one: 'مسابقة', icon: I.trophy, tone: 'bg-amber-50 text-amber-700' },
@@ -240,13 +240,14 @@ function Editor({ kind, teacherId, pairs, initial, onClose, onSaved }) {
 }
 
 // ---------------- قائمة قسم واحد ----------------
-function Panel({ kind, teacherId, pairs, subjectName }) {
+function Panel({ kind, teacherId, pairs, subjectName, onData }) {
   const K = KINDS[kind];
   const [rows, setRows] = useState(null); const [editor, setEditor] = useState(null); const [err, setErr] = useState('');
   const load = async () => {
     try {
       const r = await getDocs(query(collection(db, K.coll), where('teacherId', '==', teacherId)));
-      setRows(r.docs.map((d) => ({ id: d.id, ...d.data() })).sort(byNew)); setErr('');
+      const list = r.docs.map((d) => ({ id: d.id, ...d.data() })).sort(byNew);
+      setRows(list); setErr(''); onData?.(kind, list);
     } catch { setRows([]); setErr('تعذر تحميل البيانات'); }
   };
   useEffect(() => { setRows(null); load(); }, [teacherId, kind]);
@@ -295,22 +296,23 @@ function Panel({ kind, teacherId, pairs, subjectName }) {
 }
 
 // ---------------- مركز المحتوى (يستخدمه المدرس والأدمن) ----------------
-export function ContentHub({ teacherId, teacher, subjects, grades }) {
-  const [tab, setTab] = useState('videos');
+export function ContentHub({ teacherId, teacher, subjects, grades, tab: tabProp, hideTabs = false, onData }) {
+  const [tabState, setTab] = useState('videos');
+  const tab = tabProp || tabState;
   const sName = (id) => subjects.find((s) => s.id === id)?.name || '—';
   const gName = (id) => grades.find((g) => g.id === id)?.name || '—';
   const pairs = useMemo(() => (teacher?.assignments || []).map((k) => { const [s, g] = k.split('_'); return { id: k, subjectId: s, gradeId: g, name: `${sName(s)} – ${gName(g)}` }; }), [teacher, subjects, grades]);
   if (!pairs.length) return <Empty icon={I.book} title="لا توجد مواد مسندة" text="لم تُسنَد مواد وصفوف لهذا المدرس بعد. تُسنَد من لوحة الإدارة ← المدرسون." />;
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="أقسام المحتوى">
+      {!hideTabs && <div className="flex flex-wrap gap-2" role="tablist" aria-label="أقسام المحتوى">
         {Object.entries(KINDS).map(([id, K]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={`group flex cursor-pointer items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition duration-200 ${tab === id ? 'bg-gradient-to-br from-brand to-brand-dark text-white shadow-md shadow-brand/25' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-brand-light hover:text-brand'}`}>
             <Icon className="size-5 transition group-hover:scale-110">{K.icon}</Icon>{K.label}
           </button>))}
-      </div>
-      <Panel key={`${tab}-${teacherId}`} kind={tab} teacherId={teacherId} pairs={pairs} subjectName={sName} />
+      </div>}
+      <Panel key={`${tab}-${teacherId}`} kind={tab} teacherId={teacherId} pairs={pairs} subjectName={sName} onData={onData} />
     </div>
   );
 }
